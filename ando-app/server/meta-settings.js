@@ -53,7 +53,7 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
     const receipt = await publisher.post(payload, { approved: true });
     return { ...receipt, username: settings.threadsUsername };
   }
-  async function attach(raw, expiry) {
+  async function attach(raw, expiry, loginMode, { expectedUsername, canSave } = {}) {
     const accessToken = String(raw || '').trim();
     if (!/^[\w.-]{16,4096}$/.test(accessToken)) throw new Error('Вставьте ' + spec.label + ' User Access Token.');
     let expiresAt = '';
@@ -62,12 +62,19 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
       if (!Number.isFinite(date) || date <= now().getTime()) throw new Error('Укажите будущую дату истечения токена.');
       expiresAt = new Date(date).toISOString();
     }
+    if (loginMode !== undefined && (platform !== 'instagram' || !['unified', 'instagram'].includes(loginMode))) {
+      throw new Error('Неверный тип подключения Instagram.');
+    }
     let origin = spec.origin;
     let profile;
-    try {
-      profile = await get(origin, accessToken, 'me', spec.fields, 'проверка профиля');
-    } catch (error) {
-      if (platform !== 'instagram' || ![100, 190].includes(error.code)) throw error;
+    if (loginMode !== 'unified') {
+      try {
+        profile = await get(origin, accessToken, 'me', spec.fields, 'проверка профиля');
+      } catch (error) {
+        if (loginMode || platform !== 'instagram' || ![100, 190].includes(error.code)) throw error;
+      }
+    }
+    if (!profile && platform === 'instagram') {
       origin = 'https://graph.facebook.com';
       const accounts = await get(origin, accessToken, 'me/assigned_instagram_accounts', 'id,username', 'проверка единого входа');
       if (accounts?.data?.length !== 1 || accounts.paging?.next) {
@@ -77,7 +84,11 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
     }
     const id = numericId(profile?.user_id || profile?.id, spec.label);
     if (!/^[\w.]{1,30}$/.test(profile?.username || '')) throw new Error(spec.label + ' не вернул имя профиля.');
+    if (expectedUsername && profile.username.toLowerCase() !== expectedUsername.toLowerCase()) {
+      throw new Error('Выберите только нужный Instagram-аккаунт в Meta: @' + expectedUsername);
+    }
     await verifyPublishing(origin, accessToken, id);
+    if (canSave && !canSave()) throw new Error('Начато другое подключение Instagram. Завершите последний вход из CRM.');
     const state = { [platform + 'UserId']: id, [platform + 'Username']: profile.username,
       [platform + 'AccessToken']: accessToken, [platform + 'TokenExpiresAt']: expiresAt, checkedAt: now().toISOString() };
     if (platform === 'instagram') state.instagramUnifiedLogin = origin !== spec.origin;

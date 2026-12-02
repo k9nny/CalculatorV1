@@ -214,7 +214,7 @@ test('YouTube: OAuth проверяет канал, скрывает ключи 
       const fields = new URLSearchParams(request.body);
       assert.equal(request.headers['Content-Length'], Buffer.byteLength(request.body));
       if (!fields.has('client_secret')) return { status: 400, body: { error: 'invalid_request' } };
-      return { status: 200, body: { access_token: 'access-test', refresh_token: 'refresh-test', scope: scopes } };
+      return { status: 200, body: { access_token: 'access-test', refresh_token: 'refresh-test', expires_in: 3600, scope: scopes } };
     }
     assert.match(request.url, /\/youtube\/v3\/channels\?/);
     if (!request.headers?.Authorization) throw Object.assign(new Error('internal'), { network: true, networkCode: 'ETIMEDOUT' });
@@ -268,8 +268,9 @@ test('YouTube: OAuth проверяет канал, скрывает ключи 
     const probe = await call('/api/youtube/diagnose', { method: 'POST', json: {} });
     assert.equal(probe.status, 200);
     const { checks } = await probe.json();
-    assert.match(checks[0].result, /HTTP 400/);
-    assert.match(checks[1].result, /ETIMEDOUT/);
+    assert.equal(checks.length, 1);
+    assert.match(checks[0].result, /Подтверждён доступ к подключённому каналу/);
+    assert.equal(requests.some(r => r.url.includes('/upload/')), false);
     const pair = await call('/api/render/worker', { method: 'POST', json: {} });
     const { token } = await pair.json();
     assert.match(token, /^[a-f0-9]{64}$/);

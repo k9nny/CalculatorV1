@@ -63,8 +63,9 @@ function createYouTubeToken(config, opts = {}) {
     if (!config.youtubeClientId || !config.youtubeClientSecret || !config.youtubeRefreshToken) throw failure('YouTube: требуется OAuth-подключение');
     const params = new URLSearchParams({ grant_type: 'refresh_token', client_id: config.youtubeClientId,
       client_secret: config.youtubeClientSecret, refresh_token: saved.refreshToken || config.youtubeRefreshToken });
+    const body = params.toString();
     const response = check(await request({ url: 'https://oauth2.googleapis.com/token', method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString() }), 'YouTube OAuth');
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) }, body }), 'YouTube OAuth');
     const token = response.body;
     if (!token?.access_token || !(Number(token.expires_in) > 0)) throw failure('YouTube: Google не вернул токен');
     cache.write({ accessToken: token.access_token, refreshToken: token.refresh_token || saved.refreshToken,

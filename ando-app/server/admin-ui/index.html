@@ -153,6 +153,9 @@
         <h2>Instagram</h2>
         <p id="instagram-status" class="hint" role="status">Проверяем подключение…</p>
         <form id="instagram-connect" class="llm-form" autocomplete="off">
+          <label class="field">Тип подключения
+            <select id="instagram-login-mode"><option value="unified">Unified Login</option><option value="instagram">Instagram Login (прежний)</option></select>
+          </label>
           <label class="field">Маркер доступа Instagram из Meta
             <input id="instagram-token" type="password" autocomplete="new-password" required>
           </label>
@@ -163,6 +166,30 @@
           <p id="instagram-error" class="err" role="alert"></p>
         </form>
         <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">Открыть Meta for Developers</a>
+        <h3>Подключение Unified Login</h3>
+        <p class="hint">Зарегистрируйте в Meta URL перенаправления: <code id="ig-login-redirect">/api/instagram/callback</code>.</p>
+        <form class="llm-form" id="ig-login-form" autocomplete="off">
+          <label class="field">Meta App ID<input name="appId" inputmode="numeric" pattern="[0-9]{6,32}" required></label>
+          <label class="field">ID конфигурации Unified Login<input name="configId" inputmode="numeric" pattern="[0-9]{6,32}" required></label>
+          <button class="btn" type="submit">Подключить через Meta</button>
+        </form>
+        <p class="hint" id="ig-login-status" role="status"></p>
+        <h3>Воронка Reels: комментарий → Директ</h3>
+        <p class="hint">URL для Meta Webhooks: <code id="ig-funnel-url">/api/instagram/webhook</code>. Сначала сохраните закрытые настройки и подтвердите URL в Meta, затем подпишите аккаунт на комментарии.</p>
+        <form class="llm-form" id="ig-funnel-form" autocomplete="off">
+          <label><input name="enabled" type="checkbox"> Включить автоответы</label>
+          <label class="field">Verify Token<input type="password" name="verifyToken" autocomplete="new-password"></label>
+          <label class="field">Meta App Secret<input type="password" name="appSecret" autocomplete="new-password"></label>
+          <label class="field">Кодовые слова<input name="keywords" value="каталог" required></label>
+          <label class="field">Telegram-канал<input name="telegramUrl" type="url"></label>
+          <label class="field">Текст в Директ<textarea name="dmText" maxlength="1000"></textarea></label>
+          <label><input name="publicReplyEnabled" type="checkbox" checked> Ответить публично после подтверждённого Директа</label>
+          <label class="field">Публичный ответ<input name="publicReplyText" maxlength="300"></label>
+          <button class="btn" type="submit">Сохранить воронку</button>
+          <button class="btn btn-ghost" id="ig-funnel-subscribe" type="button">Подписать аккаунт на комментарии</button>
+        </form>
+        <p id="ig-funnel-status" class="hint" role="status"></p>
+        <ul id="ig-funnel-events" class="hint"></ul>
       </div>
       <div class="block" id="threads-settings">
         <h2>Threads</h2>
@@ -300,6 +327,6 @@
 
 <script src="../card.js?v=market-44"></script>
 <script src="crm.js?v=manual-publication-1"></script>
-<script src="admin.js?v=threads-test-1"></script>
+<script src="admin.js?v=instagram-funnel-1"></script>
 </body>
 </html>

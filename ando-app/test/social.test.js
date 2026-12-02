@@ -262,3 +262,38 @@ test('Telegram собирает оформленный пост из подтв�
   assert.equal(requests[0].caption, payload.text);
   assert.deepEqual(JSON.parse(requests[0].caption_entities), payload.entities);
 });
+
+test('Reels + Shorts: один предпросмотр, подтверждение и повтор только YouTube после ошибки', async t => {
+  const h = setup(t);
+  const filename = '123-v1.mp4';
+  fs.writeFileSync(path.join(h.config.photosDir, filename), Buffer.from('local-video-fixture'));
+  h.update({ videos: ['img/cars/' + filename] });
+  const calls = [];
+  let shouldFail = true;
+  const adapters = ['instagram', 'youtube', 'threads'].map(name => ({
+    key: name + ':123', name,
+    prepare: media => ({ text: media.text, video: media.video }),
+    post: async (_media, context) => {
+      assert.equal(context.approved, true);
+      calls.push(name);
+      if (name === 'youtube' && shouldFail) throw new Error('YouTube fixture failed');
+      return { id: name + '-id', url: 'https://example.com/' + name };
+    }
+  }));
+  const social = createSocial({ ...h.deps, publishers: () => adapters });
+  const batch = social.preview('123', { platform: 'reels-shorts', reelIndex: 0 });
+  assert.equal(batch.approved, false);
+  assert.deepEqual(batch.jobs.map(j => j.name), ['instagram', 'youtube']);
+  assert.ok(batch.jobs.every(j => j.payload.video.url.endsWith('/' + filename)));
+  await social.tick();
+  assert.deepEqual(calls, []);
+  social.approve(batch.id);
+  await social.tick();
+  assert.equal(batch.jobs[0].status, 'posted');
+  assert.equal(batch.jobs[1].status, 'blocked');
+  shouldFail = false;
+  social.retry(batch.id);
+  await social.tick();
+  assert.deepEqual(calls, ['instagram', 'youtube', 'youtube']);
+  assert.deepEqual(social.list()[0].jobs.map(j => j.url), ['https://example.com/instagram', 'https://example.com/youtube']);
+});

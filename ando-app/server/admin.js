@@ -471,7 +471,7 @@ function createAdmin(config, opts = {}) {
         }
         if (renderAction[2] === 'retry') return json(res, 200, { job: opts.renderJobs.retry(renderAction[1]) });
         const { platform } = await readJson(req);
-        if (!['youtube', 'instagram'].includes(platform)) throw new Error('Выберите YouTube Shorts или Instagram Reels.');
+        if (!['youtube', 'instagram', 'reels-shorts'].includes(platform)) throw new Error('Выберите YouTube Shorts или Instagram Reels.');
         const job = opts.renderJobs.get(renderAction[1]);
         if (!job) throw new Error('Ролик не найден');
         return json(res, 200, { batch: await social.preview(job.carId, { platform, renderId: job.id }) });
@@ -497,6 +497,23 @@ function createAdmin(config, opts = {}) {
       }
     }
 
+    const funnel = opts.instagramFunnel;
+    if (funnel && pathname === '/api/admin/instagram/funnel') {
+      if (m === 'GET') return json(res, 200, { ...funnel.status(siteBase(req)), loginRedirect: funnel.loginRedirect() });
+      if (m === 'POST') {
+        try { return json(res, 200, funnel.updateSettings(await readJson(req))); }
+        catch (error) { return json(res, 400, { error: error.message }); }
+      }
+    }
+    if (funnel && pathname === '/api/admin/instagram/funnel/login' && m === 'POST') {
+      try { return json(res, 200, funnel.startLogin(await readJson(req), '/app/' + slug() + '/#settings')); }
+      catch (error) { return json(res, 400, { error: error.message }); }
+    }
+    if (funnel && pathname === '/api/admin/instagram/funnel/subscribe' && m === 'POST') {
+      try { return json(res, 200, await funnel.subscribeComments()); }
+      catch (error) { return json(res, 400, { error: error.message }); }
+    }
+
     const connection = /^\/api\/admin\/(instagram|threads)(\/diagnose)?$/.exec(pathname);
     if (connection && connectedAccounts[connection[1]]) {
       const account = connectedAccounts[connection[1]];
@@ -507,7 +524,7 @@ function createAdmin(config, opts = {}) {
       if (!connection[2] && m === 'GET') return json(res, 200, account.status());
       if (!connection[2] && m === 'POST') {
         const body = await readJson(req);
-        try { return json(res, 200, await account.attach(body.accessToken, body.expiresAt)); }
+        try { return json(res, 200, await account.attach(body.accessToken, body.expiresAt, body.loginMode)); }
         catch (error) { return json(res, 400, { error: error.message }); }
       }
     }
@@ -524,10 +541,10 @@ function createAdmin(config, opts = {}) {
         let batch;
         if (socialPreview) {
           const body = await readJson(req);
-          const platform = ['instagram', 'threads', 'youtube'].includes(body?.platform) ? body.platform : undefined;
+          const platform = ['instagram', 'threads', 'youtube', 'reels-shorts'].includes(body?.platform) ? body.platform : undefined;
           const reelIndex = body?.reelIndex;
-          if ((platform === 'youtube' && reelIndex === undefined) ||
-            (reelIndex !== undefined && (!['instagram', 'youtube'].includes(platform) || !Number.isInteger(reelIndex) || reelIndex < 0 || reelIndex >= MAX_VIDEOS))) {
+          if ((['youtube', 'reels-shorts'].includes(platform) && reelIndex === undefined) ||
+            (reelIndex !== undefined && (!['instagram', 'youtube', 'reels-shorts'].includes(platform) || !Number.isInteger(reelIndex) || reelIndex < 0 || reelIndex >= MAX_VIDEOS))) {
             return json(res, 400, { error: 'Выберите MP4 для публикации видео.' });
           }
           batch = await social.preview(decodeURIComponent(socialPreview[1]), { enhance: true, platform, reelIndex });

@@ -300,7 +300,8 @@
             (c.videos || []).map(function (src, index) {
               return /[.]mp4$/i.test(src) ? '<button class="btn btn-ghost" type="button" data-instagram-reel="' + index +
                 '">Reels · видео ' + (index + 1) + '</button><button class="btn btn-ghost" type="button" data-youtube-short="' +
-                index + '">Shorts · видео ' + (index + 1) + '</button>' : '';
+                index + '">Shorts · видео ' + (index + 1) + '</button><button class="btn btn-ghost" type="button" data-reels-shorts="' +
+                index + '">Reels + Shorts · видео ' + (index + 1) + '</button>' : '';
             }).join('') : '') +
           '<button class="btn btn-ghost row-specs" type="button" data-act="specs">' + (c.modelSpecs ? 'Справка о модели ✓' : 'Справка о модели') + '</button>' +
           (c.videos && c.videos.length ? '<button class="btn btn-ghost row-video-off" type="button" data-delvideos>Убрать видео</button>' : '') +
@@ -370,11 +371,12 @@
         .finally(() => { prepare.disabled = false; });
       return;
     }
-    var socialButton = e.target.closest('[data-social], [data-instagram-post], [data-instagram-reel], [data-threads-post], [data-youtube-short]');
+    var socialButton = e.target.closest('[data-social], [data-instagram-post], [data-instagram-reel], [data-threads-post], [data-youtube-short], [data-reels-shorts]');
     if (socialButton) {
       var options = socialButton.hasAttribute('data-social') ? {} : { platform: socialButton.hasAttribute('data-threads-post') ? 'threads' : 'instagram' };
       if (socialButton.hasAttribute('data-instagram-reel')) options.reelIndex = Number(socialButton.dataset.instagramReel);
       if (socialButton.hasAttribute('data-youtube-short')) options = { platform: 'youtube', reelIndex: Number(socialButton.dataset.youtubeShort) };
+      if (socialButton.hasAttribute('data-reels-shorts')) options = { platform: 'reels-shorts', reelIndex: Number(socialButton.dataset.reelsShorts) };
       api('cars/' + encodeURIComponent(socialButton.closest('.row').dataset.id) + '/social', { method: 'POST', json: options })
         .then(function (d) { showSocial(d.batch); $('social-dialog').showModal(); })
         .catch(function (err) { toast(err.message, true); });
@@ -621,6 +623,7 @@
     $('social-preview').innerHTML = batch.jobs.map(function (job) {
       var photos = job.payload.photos || (job.payload.photo ? [job.payload.photo] : []);
       return '<section><h3>' + esc(job.name) + '</h3><p>' + esc(publicationState(batch, job)) +
+        (job.payload.video && job.key.startsWith('instagram:') ? ' · видимость: как у профиля Instagram' : '') +
         (job.payload.privacyStatus ? ' · видимость: ' + esc({ public: 'публично', unlisted: 'по ссылке', private: 'только владелец' }[job.payload.privacyStatus] || job.payload.privacyStatus) : '') + '</p>' +
         (job.payload.video && /^https:\/\//.test(job.payload.video.url || '') ? '<video controls preload="metadata" src="' + esc(job.payload.video.url) + '"></video>' : '') +
         (job.key.startsWith('youtube:') ? '<p class="hint">Для Shorts нужен вертикальный или квадратный ролик до 3 минут.</p><strong>' + esc(job.payload.title) + '</strong>' : '') +
@@ -823,7 +826,8 @@
       const date = $(platform + '-expiry').value;
       button.disabled = true;
       $(platform + '-error').textContent = '';
-      api(platform, { method: 'POST', json: { accessToken: $(platform + '-token').value, expiresAt: date || undefined } })
+      api(platform, { method: 'POST', json: { accessToken: $(platform + '-token').value, expiresAt: date || undefined,
+        ...(platform === 'instagram' ? { loginMode: $('instagram-login-mode').value } : {}) } })
         .then(data => { form.reset(); showMetaAccount(platform, data); })
         .catch(err => { $(platform + '-error').textContent = err.message; })
         .finally(() => { button.disabled = false; });
@@ -840,7 +844,8 @@
         const actions = job.status === 'ready' && /^\/api\/social\/video\/[a-f0-9]{32}\.mp4$/.test(job.result?.publicUrl)
           ? '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + esc(job.result.publicUrl) + '">Открыть MP4</a> ' +
             '<button class="btn" type="button" data-render-platform="instagram">Предпросмотр Reels</button> ' +
-            '<button class="btn" type="button" data-render-platform="youtube">Предпросмотр Shorts</button>'
+            '<button class="btn" type="button" data-render-platform="youtube">Предпросмотр Shorts</button> ' +
+            '<button class="btn" type="button" data-render-platform="reels-shorts">Предпросмотр Reels + Shorts</button>'
           : ['failed', 'blocked'].includes(job.status) ? '<button class="btn" type="button" data-render-retry>Повторить</button>' : '';
         return '<section data-render-id="' + esc(job.id) + '"><h3>' + esc(job.storyboard.title) + '</h3><p>' +
           esc(labels[job.status] || job.status) + (job.error ? ' · ' + esc(job.error) : '') + '</p>' + actions + '</section>';
@@ -874,7 +879,60 @@
       .catch(err => { $('render-worker-status').textContent = err.message; })
       .finally(() => { button.disabled = false; });
   });
+  const igFunnelForm = $('ig-funnel-form');
+  function showFunnel(data) {
+    const s = data.settings;
+    const fields = igFunnelForm.elements;
+    $('ig-funnel-url').textContent = data.webhookUrl;
+    if (data.loginRedirect) $('ig-login-redirect').textContent = data.loginRedirect;
+    for (const key of ['enabled', 'publicReplyEnabled']) fields[key].checked = s[key];
+    fields.keywords.value = s.keywords.join(', ');
+    for (const key of ['telegramUrl', 'dmText', 'publicReplyText']) fields[key].value = s[key];
+    for (const [key, saved] of [['verifyToken', s.hasVerifyToken], ['appSecret', s.hasAppSecret]]) {
+      fields[key].value = '';
+      fields[key].placeholder = saved ? 'Сохранено, оставьте пустым' : '';
+    }
+    $('ig-funnel-status').textContent = s.enabled ? 'Воронка включена' : 'Воронка выключена';
+    $('ig-funnel-events').replaceChildren(...data.events.slice(0, 10).map(ev => {
+      const row = document.createElement('li');
+      row.textContent = ev.at + ' · ' + (ev.status === 'sent' ? 'Директ отправлен' : 'Директ не подтверждён') +
+        (ev.publicReply === 'sent' ? ' · публичный ответ отправлен' : ev.publicReply ? ' · публичный ответ не подтверждён' : '');
+      return row;
+    }));
+  }
+  function loadInstagramFunnel() {
+    return api('instagram/funnel').then(showFunnel)
+      .catch(err => { $('ig-funnel-status').textContent = err.message; });
+  }
+  $('ig-login-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const form = event.target;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    api('instagram/funnel/login', { method: 'POST', json: Object.fromEntries(new FormData(form)) })
+      .then(data => { location.assign(data.url); })
+      .catch(err => { $('ig-login-status').textContent = err.message; })
+      .finally(() => { button.disabled = false; });
+  });
+  igFunnelForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = igFunnelForm.elements;
+    const json = Object.fromEntries(new FormData(igFunnelForm));
+    for (const key of ['enabled', 'publicReplyEnabled']) json[key] = fields[key].checked;
+    api('instagram/funnel', { method: 'POST', json }).then(showFunnel)
+      .catch(err => { $('ig-funnel-status').textContent = err.message; });
+  });
+  $('ig-funnel-subscribe').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    api('instagram/funnel/subscribe', { method: 'POST', json: {} })
+      .then(() => { $('ig-funnel-status').textContent = 'Meta подтвердила подписку аккаунта на comments.'; })
+      .catch(err => { $('ig-funnel-status').textContent = err.message; })
+      .finally(() => { button.disabled = false; });
+  });
+
   function loadYouTube() {
+    loadInstagramFunnel();
     api('youtube').then(data => {
       $('youtube-status').textContent = data.connected ? 'Подключён ' + data.title + ' · ' + data.channelId : 'Канал YouTube не подключён';
     }).catch(err => { $('youtube-error').textContent = err.message; });

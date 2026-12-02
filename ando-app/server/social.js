@@ -96,8 +96,14 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
       : options.reelIndex !== undefined ? reelAsset(car, options.reelIndex) : null;
     if (reel) media.video = reel.video;
     const platform = options.platform || (reel ? 'instagram' : undefined);
-    const targets = publishers().filter(p => (!platform || p.key.startsWith(platform + ':'))
+    const platforms = platform === 'reels-shorts' ? ['instagram', 'youtube'] : platform ? [platform] : [];
+    if (platform === 'reels-shorts' && !reel) throw new Error('Выберите MP4 для публикации видео.');
+    const targets = publishers().filter(p => (!platforms.length || platforms.includes(p.key.split(':')[0]))
       && (!p.supports || p.supports(media)));
+    if (platform === 'reels-shorts') {
+      const connected = new Set(targets.map(p => p.key.split(':')[0]));
+      if (platforms.some(name => !connected.has(name))) throw new Error('Для совместной отправки подключите Instagram и YouTube в настройках CRM.');
+    }
     if (!targets.length && platform) {
       const names = { instagram: 'Instagram', threads: 'Threads', youtube: 'YouTube' };
       throw new Error('Подключите ' + names[platform] + ' в настройках CRM.');

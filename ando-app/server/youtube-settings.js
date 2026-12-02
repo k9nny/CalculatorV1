@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { store, transport, check } = require('./social-platforms/common');
+const { createYouTubeToken } = require('./social-platforms/tokens');
 
 const SCOPES = ['youtube.upload', 'youtube.readonly'].map(name => 'https://www.googleapis.com/auth/' + name);
 const CALLBACK = '/api/youtube/callback';
@@ -30,6 +31,28 @@ function createYouTubeSettings(config, { request = transport, now = Date.now } =
   }
 
   async function diagnose() {
+    const settings = publisherConfig();
+    if (settings) {
+      try {
+        const refresh = createYouTubeToken(settings, { transport: request, now: () => new Date(now()) });
+        let accessToken = await refresh.get();
+        const channelRequest = token => googleRequest({ url: CHANNELS_URL, timeoutMs: 15000,
+          headers: { Authorization: 'Bearer ' + token } }, 'Проверка YouTube-канала');
+        let response = await channelRequest(accessToken);
+        if (response.status === 401) {
+          refresh.invalidate();
+          accessToken = await refresh.get();
+          response = await channelRequest(accessToken);
+        }
+        const profile = check(response, 'YouTube').body;
+        if (!profile?.items?.some(item => item.id === settings.youtubeChannelId)) {
+          throw new Error('Сохранённый доступ относится к другому каналу. Подключите ANDO AUTO заново.');
+        }
+        return [{ name: 'YouTube', result: 'Подтверждён доступ к подключённому каналу. Публикация не запускалась.' }];
+      } catch (error) {
+        return [{ name: 'YouTube', result: error.message }];
+      }
+    }
     const checks = [
       ['Вход Google', tokenRequest(new URLSearchParams({ grant_type: 'authorization_code' }))],
       ['YouTube API', { url: CHANNELS_URL, timeoutMs: 15000 }]

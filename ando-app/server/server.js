@@ -21,6 +21,7 @@ const { createSocial } = require('./social');
 const { threadsDraft } = require('./telegram-post');
 const { createPhotoRenditions } = require('./photo-renditions');
 const { createMetaSettings } = require('./meta-settings');
+const { createInstagramFunnel, OAUTH_CALLBACK: INSTAGRAM_CALLBACK } = require('./instagram-funnel');
 const { createInstagramPublisher, createThreadsPublisher } = require('./social-platforms/meta');
 const { createYouTubePublisher } = require('./social-platforms/youtube');
 const { createYouTubeSettings, CALLBACK: YOUTUBE_CALLBACK } = require('./youtube-settings');
@@ -93,6 +94,8 @@ function readConfig(env = process.env) {
     renderWorkerToken: env.RENDER_WORKER_TOKEN || '',
     // Нейросеть для разбора объявлений и фото (Kimi или другая с API как у OpenAI). Пусто — обычный разбор.
     llm: { baseUrl: env.LLM_BASE_URL || '', apiKey: env.LLM_API_KEY || '', model: env.LLM_MODEL || '', vision: env.LLM_VISION !== '0' },
+    instagramAppSecret: env.INSTAGRAM_APP_SECRET || '',
+    instagramWebhookVerifyToken: env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || '',
     phoneLabel: env.PHONE_LABEL || '+7 928 333-95-70'
   };
 }
@@ -248,7 +251,8 @@ function servicesFor(config, deps = {}) {
       }
     });
     const afterPublish = deps.afterPublish || createAfterPublish({ config, specs, market });
-    const all = { vk, afterPublish, specs, social, instagram, threads, youtube, renditions, renderJobs, workerToken, configureWorker, buildStoryboard };
+    const instagramFunnel = createInstagramFunnel({ config, instagram, social, transport: deps.instagramTransport });
+    const all = { vk, afterPublish, specs, social, instagram, instagramFunnel, threads, youtube, renditions, renderJobs, workerToken, configureWorker, buildStoryboard };
     if (deps.vk || deps.afterPublish) return all;
     services.set(config.leadsLog, all);
   }
@@ -476,13 +480,14 @@ function createApp(config = readConfig(), deps = {}) {
   const services = servicesFor(config, deps);
   const admin = createAdmin(config, { parser: deps.parser || smartParser(config), llmStore: deps.llmStore || llmStore(config), discover: deps.discover, makeParser: deps.makeParser,
     telegram: deps.telegram, restart: deps.restart, ...services });
-  const { vk, youtube, renditions, renderJobs, workerToken } = services;
+  const { vk, youtube, renditions, renderJobs, workerToken, instagramFunnel } = services;
   const renderApi = createRenderApi({ config, jobs: renderJobs, workerToken, inspect: deps.inspectVideo });
   // Страницы машин, список и карта сайта для поисковиков.
   const seo = createSeo(config, deps.seo);
 
   return http.createServer((req, res) => {
     const pathname = (req.url || '/').split('?')[0];
+    if (instagramFunnel.handle(req, res, pathname)) return;
     if (admin.handle(req, res, pathname)) return;
     if (renderApi.handle(req, res, pathname)) return;
     if (seo.handle(req, res, pathname)) return;
@@ -503,6 +508,18 @@ function createApp(config = readConfig(), deps = {}) {
       return;
     }
     if (pathname === '/healthz') return json(res, 200, { ok: true });
+    if (pathname === INSTAGRAM_CALLBACK && req.method === 'GET') {
+      const query = new URL(req.url, 'http://localhost').searchParams;
+      instagramFunnel.finishLogin(query).then(returnPath => {
+        res.writeHead(303, { Location: returnPath, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        res.end();
+      }).catch(() => {
+        res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        res.end('Instagram не подключился. Вернитесь в CRM, начните подключение заново и выберите только @ando.auto.');
+      });
+      return;
+    }
     if (pathname === YOUTUBE_CALLBACK && req.method === 'GET') {
       const query = new URL(req.url, 'http://x').searchParams;
       const headers = { ...SECURITY_HEADERS, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
