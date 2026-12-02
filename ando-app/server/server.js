@@ -217,7 +217,14 @@ function servicesFor(config, deps = {}) {
       }
       const threadsAccount = threads.publisherConfig();
       if (threadsAccount) {
-        const publisher = createThreadsPublisher(threadsAccount, { transport: deps.threadsTransport });
+        const publisher = createThreadsPublisher(threadsAccount, {
+          transport: deps.threadsTransport,
+          fallbackImage(original, car) {
+            const cover = car?.photos?.[0];
+            if (!/^img\/cars\//.test(cover || '') || !new URL(original).pathname.endsWith('/' + cover)) return;
+            return renditions.urls({ ...car, photos: [cover] })[0];
+          }
+        });
         channels.push({ ...publisher, name: 'Threads @' + threadsAccount.threadsUsername,
           template: 'threads-listing-3',
           prepare: media => {

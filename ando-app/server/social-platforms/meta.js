@@ -64,7 +64,7 @@ function createMetaPublisher(config, platform, opts = {}) {
     if (status !== 'FINISHED' && status !== 'PUBLISHED') throw waiting('статус контейнера ещё недоступен');
   }
 
-  async function postSnapshot(payload) {
+  async function postSnapshot(payload, context) {
     const checkpoint = store(config, platform + '-post', payload);
     const state = checkpoint.read();
     if (state.receipt) return state.receipt;
@@ -73,7 +73,25 @@ function createMetaPublisher(config, platform, opts = {}) {
     const save = () => checkpoint.write(state);
 
     async function create(fields) {
-      const result = await call('создание материала', createEndpoint, fields, 'POST');
+      async function send(input) {
+        try {
+          return await call('создание материала', createEndpoint, input, 'POST');
+        } catch (error) {
+          // Creating a container cannot publish it. Only a publish call needs reconciliation.
+          error.uncertain = false;
+          throw error;
+        }
+      }
+      let result;
+      try {
+        result = await send(fields);
+      } catch (error) {
+        if (instagram || payload.kind !== 'IMAGE' || error.subcode !== 2207052) throw error;
+        let fallback;
+        try { fallback = opts.fallbackImage?.(fields.image_url, context.car); } catch { /* keep Meta's diagnostics */ }
+        if (!fallback || fallback === fields.image_url) throw error;
+        result = await send({ ...fields, image_url: secureUrl(fallback) });
+      }
       if (!/^\d+$/.test(String(result?.id || ''))) throw waiting('API не вернул ID контейнера');
       return String(result.id);
     }
@@ -174,7 +192,7 @@ function createMetaPublisher(config, platform, opts = {}) {
       approved(context);
       accountPayload(payload, key);
       const lock = store(config, platform + '-post', payload).file;
-      if (!inflight.has(lock)) inflight.set(lock, postSnapshot(payload).finally(() => inflight.delete(lock)));
+      if (!inflight.has(lock)) inflight.set(lock, postSnapshot(payload, context).finally(() => inflight.delete(lock)));
       return inflight.get(lock);
     },
   };

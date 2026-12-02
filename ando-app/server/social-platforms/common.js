@@ -127,7 +127,7 @@ function check(response, platform, stage) {
   // Use codes only: upstream errors sometimes echo a secret or a signed media URL.
   const details = [`HTTP ${response.status}`, code && `код ${code}`, subcode && `подкод ${subcode}`, reason, trace && `ID Meta ${trace}`].filter(Boolean);
   throw failure(`${platform}: API отклонил запрос${stage ? ' на этапе «' + stage + '»' : ''} (${details.join(', ')})`, {
-    status: response.status, code, uncertain, retryable: throttled || temporary,
+    status: response.status, code, subcode, uncertain, retryable: throttled || temporary,
     retryAfter: Number(header(response, 'retry-after')) || undefined,
   });
 }

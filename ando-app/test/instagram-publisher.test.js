@@ -211,6 +211,39 @@ test('Threads отправляет обложку автомобиля и под
   assert.equal((await p.post(payload, APPROVED)).id, '9000');
 });
 
+test('Threads повторяет создание отклонённого фото с резервным JPEG, затем публикует один раз', async (t) => {
+  const h = fixture(t), requests = [];
+  const normal = metaTransport('threads', requests);
+  const fallback = 'https://andoauto.ru/api/social/photo/123/0/1234567890abcdef.jpg';
+  const car = { id: '123' };
+  const context = { ...APPROVED, car };
+  const imageRequests = [];
+  const opts = { now: h.now, fallbackImage(url, requestedCar) {
+    assert.equal(url, MEDIA.photos[0]);
+    assert.equal(requestedCar, car);
+    return fallback;
+  }, transport(request) {
+    if (request.url.endsWith('/threads') && request.method === 'POST') {
+      const fields = new URLSearchParams(request.body);
+      imageRequests.push(fields.get('image_url'));
+      assert.equal(fields.get('media_type'), 'IMAGE');
+      assert.equal(fields.get('text'), MEDIA.text);
+      if (fields.get('image_url') === MEDIA.photos[0]) {
+        return { status: 400, body: { error: { code: 1, error_subcode: 2207052 } } };
+      }
+    }
+    return normal(request);
+  } };
+  const p = createThreadsPublisher(h.config, opts);
+  const payload = p.prepare({ ...MEDIA, link: '' });
+  await assert.rejects(p.post(payload, context), /готовится/);
+  assert.deepEqual(imageRequests, [MEDIA.photos[0], fallback]);
+  h.advance(30_000);
+  assert.equal((await createThreadsPublisher(h.config, opts).post(payload, context)).id, '9000');
+  assert.deepEqual(imageRequests, [MEDIA.photos[0], fallback]);
+  assert.equal(requests.filter(({ url }) => url.endsWith('/threads_publish')).length, 1);
+});
+
 test('Threads: неизвестный ответ при публикации проверяется без повторной отправки', async (t) => {
   const h = fixture(t), requests = [];
   const normal = metaTransport('threads', requests);

@@ -28,10 +28,16 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
     fs.renameSync(file + '.tmp', file);
   };
   for (const batch of state.batches) {
-    for (const job of batch.jobs) if (job.status === 'sending') {
-      const canReconcile = publishers().some(p => p.key === job.key && p.reconciles);
-      job.status = canReconcile ? 'retry' : 'review';
-      job.error = canReconcile ? 'Проверяем результат отправки.' : 'Сервер перезапустился во время отправки. Проверьте канал перед повтором.';
+    for (const job of batch.jobs) {
+      if (job.status === 'sending') {
+        const canReconcile = publishers().some(p => p.key === job.key && p.reconciles);
+        job.status = canReconcile ? 'retry' : 'review';
+        job.error = canReconcile ? 'Проверяем результат отправки.' : 'Сервер перезапустился во время отправки. Проверьте канал перед повтором.';
+      }
+      if (job.status === 'review' && job.key.startsWith('threads:') &&
+          /^Threads: API отклонил запрос на этапе «создание материала» \(HTTP 400, код 1, подкод 2207052(?:,|\))/.test(job.error || '')) {
+        job.status = 'failed';
+      }
     }
   }
   function carById(id) {
@@ -162,6 +168,7 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
       throw new Error('Формат поста обновлён. Подготовьте новый предпросмотр из карточки машины.');
     }
     if (checkChannels && batch.jobs.some((j) => j.status !== 'posted' && !keys.includes(j.key))) throw new Error('Подключения изменились. Проверьте каналы.');
+    return car;
   }
   function approve(id, scheduledAt) {
     const batch = get(id);
@@ -230,7 +237,8 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
         let changed = false;
         for (const job of batch.jobs) {
           if (!['queued', 'retry'].includes(job.status) || (job.nextAt && Date.parse(job.nextAt) > now().getTime())) continue;
-          try { validate(batch, false); } catch (error) {
+          let car;
+          try { car = validate(batch, false); } catch (error) {
             job.status = 'blocked'; job.error = error.message; save(); changed = true; continue;
           }
           const publisher = publishers().find((p) => p.key === job.key);
@@ -239,7 +247,7 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
           if (prior) { job.status = 'posted'; job.receipt = prior.receipt; job.postedAt = prior.postedAt; save(); changed = true; continue; }
           job.status = 'sending'; job.attempts++; save();
           try {
-            const receipt = await publisher.post(job.payload, { approved: batch.approved });
+            const receipt = await publisher.post(job.payload, { approved: batch.approved, car });
             job.status = 'posted'; job.receipt = receipt; job.postedAt = now().toISOString(); delete job.error;
           } catch (error) {
             job.error = error.message.slice(0, 300);
