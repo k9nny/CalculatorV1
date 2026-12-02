@@ -271,6 +271,13 @@ test('YouTube: OAuth проверяет канал, скрывает ключи 
     assert.equal(checks.length, 1);
     assert.match(checks[0].result, /Подтверждён доступ к подключённому каналу/);
     assert.equal(requests.some(r => r.url.includes('/upload/')), false);
+    const reauthorize = await call('/api/youtube/reauthorize', { method: 'POST', json: {} });
+    assert.equal(reauthorize.status, 200);
+    const auth = new URL((await reauthorize.json()).url);
+    assert.equal(auth.origin, 'https://accounts.google.com');
+    assert.equal(auth.searchParams.get('client_id'), credentials.clientId);
+    assert.equal(auth.searchParams.get('access_type'), 'offline');
+    assert.ok(!auth.href.includes(clientSecret));
     const pair = await call('/api/render/worker', { method: 'POST', json: {} });
     const { token } = await pair.json();
     assert.match(token, /^[a-f0-9]{64}$/);

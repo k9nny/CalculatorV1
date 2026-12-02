@@ -480,6 +480,10 @@ function createAdmin(config, opts = {}) {
     if (pathname === '/api/admin/youtube/diagnose' && m === 'POST' && opts.youtube) {
       return json(res, 200, { checks: await opts.youtube.diagnose() });
     }
+    if (pathname === '/api/admin/youtube/reauthorize' && m === 'POST' && opts.youtube) {
+      try { return json(res, 200, { url: opts.youtube.reauthorize('/app/' + slug() + '/#settings') }); }
+      catch (error) { return json(res, 400, { error: error.message }); }
+    }
     if (pathname === '/api/admin/youtube' && opts.youtube) {
       if (m === 'GET') return json(res, 200, opts.youtube.status());
       if (m === 'POST') {

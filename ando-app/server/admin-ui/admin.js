@@ -934,9 +934,18 @@
   function loadYouTube() {
     loadInstagramFunnel();
     api('youtube').then(data => {
+      $('youtube-reauthorize').hidden = !data.connected;
       $('youtube-status').textContent = data.connected ? 'Подключён ' + data.title + ' · ' + data.channelId : 'Канал YouTube не подключён';
     }).catch(err => { $('youtube-error').textContent = err.message; });
   }
+  $('youtube-reauthorize').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    api('youtube/reauthorize', { method: 'POST', json: {} })
+      .then(data => { location.assign(data.url); })
+      .catch(error => { $('youtube-error').textContent = error.message; })
+      .finally(() => { button.disabled = false; });
+  });
   $('youtube-diagnose').addEventListener('click', function (event) {
     const button = event.currentTarget;
     const result = $('youtube-diagnose-result');

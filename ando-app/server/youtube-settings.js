@@ -111,6 +111,13 @@ function createYouTubeSettings(config, { request = transport, now = Date.now } =
     return attempt.returnPath;
   }
 
+  function reauthorize(returnPath) {
+    const saved = storage.read();
+    if (!saved.youtubeRefreshToken) throw new Error('Сначала настройте подключение YouTube.');
+    return start({ clientId: saved.youtubeClientId, clientSecret: saved.youtubeClientSecret,
+      channelId: saved.youtubeChannelId }, returnPath);
+  }
+
   function status() {
     const state = storage.read();
     return state.youtubeRefreshToken ? { connected: true, channelId: state.youtubeChannelId, title: state.youtubeChannelTitle }
@@ -122,7 +129,7 @@ function createYouTubeSettings(config, { request = transport, now = Date.now } =
     return state.youtubeRefreshToken ? { ...config, ...state, youtubePrivacyStatus: 'private' } : null;
   }
 
-  return { start, finish, status, publisherConfig, diagnose };
+  return { start, finish, status, publisherConfig, diagnose, reauthorize };
 }
 
 module.exports = { createYouTubeSettings, CALLBACK };

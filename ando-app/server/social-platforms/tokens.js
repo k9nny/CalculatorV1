@@ -64,8 +64,15 @@ function createYouTubeToken(config, opts = {}) {
     const params = new URLSearchParams({ grant_type: 'refresh_token', client_id: config.youtubeClientId,
       client_secret: config.youtubeClientSecret, refresh_token: saved.refreshToken || config.youtubeRefreshToken });
     const body = params.toString();
-    const response = check(await request({ url: 'https://oauth2.googleapis.com/token', method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) }, body }), 'YouTube OAuth');
+    const reply = await request({ url: 'https://oauth2.googleapis.com/token', method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) }, body });
+    const error = reply.body?.error;
+    if (reply.status >= 400 && ['invalid_grant', 'invalid_client', 'unauthorized_client', 'access_denied'].includes(error)) {
+      throw failure('YouTube OAuth: ' + (error === 'invalid_grant' ? 'доступ истёк или отозван, переподключите канал'
+        : error === 'invalid_client' ? 'Google не принял OAuth-клиент, проверьте Client ID и Client Secret'
+        : 'Google отклонил разрешения клиента') + ' (' + error + ')', { status: reply.status });
+    }
+    const response = check(reply, 'YouTube OAuth');
     const token = response.body;
     if (!token?.access_token || !(Number(token.expires_in) > 0)) throw failure('YouTube: Google не вернул токен');
     cache.write({ accessToken: token.access_token, refreshToken: token.refresh_token || saved.refreshToken,
