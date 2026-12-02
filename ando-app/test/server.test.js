@@ -206,6 +206,14 @@ test('Метрика: публичная конфигурация, отдель�
   });
 });
 
+test('Метрика: счётчик ANDO AUTO привязан к боевому домену и заменяется настройкой', () => {
+  const env = { ALLOWED_ORIGINS: 'https://andoauto.ru,https://www.andoauto.ru' };
+  assert.equal(readConfig(env).metrikaCounter, 114820667);
+  assert.equal(readConfig({ SITE_URL: 'https://example.org' }).metrikaCounter, null);
+  assert.equal(readConfig({ ...env, METRIKA_COUNTER_ID: '123456' }).metrikaCounter, 123456);
+  assert.equal(readConfig({ ...env, METRIKA_COUNTER_ID: '' }).metrikaCounter, null);
+});
+
 test('сервер: поддельная подпись — 401, ошибки полей — 400 с текстом', async () => {
   await withServer({ telegramToken: TOKEN, managerChatIds: ['111'] }, async (base, { sent }) => {
     const forged = await post(base, { type: 'buy', carId: '101', phone: '89001234567', consent: true },

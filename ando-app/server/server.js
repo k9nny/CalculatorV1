@@ -61,7 +61,8 @@ const ANALYTICS_CONSENT_VERSION = '2026-11-26';
 function readConfig(env = process.env) {
   const root = path.resolve(__dirname, '..');
   const siteUrl = (env.SITE_URL || String(env.ALLOWED_ORIGINS || '').split(',')[0] || '').trim();
-  const defaultPostChannel = /^https:\/\/(?:www\.)?andoauto\.ru\/?$/i.test(siteUrl) ? '@andoavtomsk' : '';
+  const isAndoAuto = /^https:\/\/(?:www\.)?andoauto\.ru\/?$/i.test(siteUrl);
+  const metrikaCounterId = env.METRIKA_COUNTER_ID ?? (isAndoAuto ? '114820667' : '');
   return {
     port: Number(env.PORT) || 8080,
     host: env.HOST || '0.0.0.0',
@@ -80,12 +81,12 @@ function readConfig(env = process.env) {
     allowedOrigins: String(env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
     // Адрес сайта для ссылок в карте сайта и IndexNow. По умолчанию — первый из ALLOWED_ORIGINS (основной домен).
     siteUrl,
-    metrikaCounter: /^[1-9]\d{3,11}$/.test(env.METRIKA_COUNTER_ID || '') ? Number(env.METRIKA_COUNTER_ID) : null,
+    metrikaCounter: /^[1-9]\d{3,11}$/.test(metrikaCounterId) ? Number(metrikaCounterId) : null,
     clipsEnabled: env.CLIPS !== '0',
     clipsDir: path.resolve(env.CLIPS_DIR || path.join(root, 'data-private', 'clips')),
     clipTimes: env.CLIP_TIMES || '10:40,15:20,19:40',
     clipTelegramChannel: env.CLIP_TG_CHANNEL || '',
-    postTelegramChannel: env.POST_TG_CHANNEL ?? defaultPostChannel,
+    postTelegramChannel: env.POST_TG_CHANNEL ?? (isAndoAuto ? '@andoavtomsk' : ''),
     socialPreview: true,
     vkToken: env.VK_TOKEN || '',
     vkGroupId: env.VK_GROUP_ID || '',
