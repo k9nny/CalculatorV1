@@ -86,7 +86,7 @@ function readConfig(env = process.env) {
     clipsDir: path.resolve(env.CLIPS_DIR || path.join(root, 'data-private', 'clips')),
     clipTimes: env.CLIP_TIMES || '10:40,15:20,19:40',
     clipTelegramChannel: env.CLIP_TG_CHANNEL || '',
-    postTelegramChannel: env.POST_TG_CHANNEL ?? (isAndoAuto ? '@andoavtomsk' : ''),
+    postTelegramChannel: env.POST_TG_CHANNEL ?? (isAndoAuto ? '@andoauto' : ''),
     socialPreview: true,
     vkToken: env.VK_TOKEN || '',
     vkGroupId: env.VK_GROUP_ID || '',
