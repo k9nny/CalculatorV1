@@ -87,10 +87,20 @@ function createMetaPublisher(config, platform, opts = {}) {
         result = await send(fields);
       } catch (error) {
         if (instagram || payload.kind !== 'IMAGE' || error.subcode !== 2207052) throw error;
-        let fallback;
-        try { fallback = opts.fallbackImage?.(fields.image_url, context.car); } catch { /* keep Meta's diagnostics */ }
-        if (!fallback || fallback === fields.image_url) throw error;
-        result = await send({ ...fields, image_url: secureUrl(fallback) });
+        let alternatives;
+        try { alternatives = opts.imageAlternatives?.(fields.image_url, context.car); } catch { /* keep Meta's diagnostics */ }
+        let lastError = error;
+        for (const fallback of new Set(alternatives || [])) {
+          if (!fallback || fallback === fields.image_url) continue;
+          try {
+            result = await send({ ...fields, image_url: secureUrl(fallback) });
+            break;
+          } catch (failure) {
+            if (failure.subcode !== 2207052) throw failure;
+            lastError = failure;
+          }
+        }
+        if (!result) throw lastError;
       }
       if (!/^\d+$/.test(String(result?.id || ''))) throw waiting('API не вернул ID контейнера');
       return String(result.id);

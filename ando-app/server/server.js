@@ -219,10 +219,12 @@ function servicesFor(config, deps = {}) {
       if (threadsAccount) {
         const publisher = createThreadsPublisher(threadsAccount, {
           transport: deps.threadsTransport,
-          fallbackImage(original, car) {
+          imageAlternatives(original, car) {
             const cover = car?.photos?.[0];
             if (!/^img\/cars\//.test(cover || '') || !new URL(original).pathname.endsWith('/' + cover)) return;
-            return renditions.urls({ ...car, photos: [cover] })[0];
+            const alternateDomain = new URL(original).origin === 'https://andoauto.ru'
+              ? new URL(new URL(original).pathname, 'https://andoavto.ru').href : null;
+            return [alternateDomain, ...renditions.urls({ ...car, photos: [cover] })];
           }
         });
         channels.push({ ...publisher, name: 'Threads @' + threadsAccount.threadsUsername,

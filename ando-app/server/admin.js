@@ -489,6 +489,14 @@ function createAdmin(config, opts = {}) {
       }
     }
 
+    if (pathname === '/api/admin/threads/test-post' && m === 'POST' && connectedAccounts.threads) {
+      try { return json(res, 200, await connectedAccounts.threads.publishTestText()); }
+      catch (error) {
+        if (error.retryable) return json(res, 202, { retryAfter: error.retryAfter || 30, message: error.message });
+        return json(res, 400, { error: error.message });
+      }
+    }
+
     const connection = /^\/api\/admin\/(instagram|threads)(\/diagnose)?$/.exec(pathname);
     if (connection && connectedAccounts[connection[1]]) {
       const account = connectedAccounts[connection[1]];

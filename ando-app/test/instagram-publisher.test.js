@@ -197,6 +197,28 @@ test('Threads: короткая подпись со ссылкой, выдерж
   assert.equal(new URLSearchParams(requests[0].body).get('media_type'), 'TEXT');
 });
 
+test('Threads: диагностический текст публикуется через тот же аккаунт только один раз', async (t) => {
+  const h = fixture(t), requests = [];
+  const normal = metaTransport('threads', requests);
+  const request = async (options) => {
+    const url = new URL(options.url);
+    if (url.pathname === '/v1.0/me') return ok({ id: '456', username: 'ando.auto' });
+    if (url.pathname === '/v1.0/456/threads_publishing_limit') return ok({ data: [{ quota_usage: 0 }] });
+    return normal(options);
+  };
+  const settings = createMetaSettings(h.config, 'threads', { request, now: h.now });
+  await settings.attach('fixture-threads-token');
+  await assert.rejects(settings.publishTestText(), /готовится/);
+  h.advance(30_000);
+  const receipt = await settings.publishTestText();
+  assert.equal(receipt.username, 'ando.auto');
+  assert.equal((await settings.publishTestText()).id, receipt.id);
+  assert.equal(requests.filter(({ url }) => url.endsWith('/threads_publish')).length, 1);
+  const fields = new URLSearchParams(requests.find(({ url }) => url.endsWith('/threads')).body);
+  assert.equal(fields.get('media_type'), 'TEXT');
+  assert.equal(fields.has('image_url'), false);
+});
+
 test('Threads отправляет обложку автомобиля и подпись без ссылки', async (t) => {
   const h = fixture(t), requests = [];
   const p = createThreadsPublisher(h.config, { transport: metaTransport('threads', requests), now: h.now });
@@ -218,10 +240,10 @@ test('Threads повторяет создание отклонённого фо�
   const car = { id: '123' };
   const context = { ...APPROVED, car };
   const imageRequests = [];
-  const opts = { now: h.now, fallbackImage(url, requestedCar) {
+  const opts = { now: h.now, imageAlternatives(url, requestedCar) {
     assert.equal(url, MEDIA.photos[0]);
     assert.equal(requestedCar, car);
-    return fallback;
+    return [fallback];
   }, transport(request) {
     if (request.url.endsWith('/threads') && request.method === 'POST') {
       const fields = new URLSearchParams(request.body);

@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { transport, check, numericId } = require('./social-platforms/common');
 const { createMetaToken } = require('./social-platforms/tokens');
+const { createThreadsPublisher } = require('./social-platforms/meta');
 
 const platforms = {
   instagram: { label: 'Instagram', origin: 'https://graph.instagram.com', version: 'v27.0', fields: 'user_id,username', limit: 'content_publishing_limit' },
@@ -44,6 +45,14 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
     await verifyPublishing(origin, token, numericId(settings[platform + 'UserId'], spec.label));
     return status();
   }
+  async function publishTestText() {
+    const settings = publisherConfig();
+    if (platform !== 'threads' || !settings) throw new Error('Сначала подключите Threads.');
+    const publisher = createThreadsPublisher(settings, { transport: request, now });
+    const payload = publisher.prepare({ text: 'ANDO AUTO. Проверка публикации через API Threads.' });
+    const receipt = await publisher.post(payload, { approved: true });
+    return { ...receipt, username: settings.threadsUsername };
+  }
   async function attach(raw, expiry) {
     const accessToken = String(raw || '').trim();
     if (!/^[\w.-]{16,4096}$/.test(accessToken)) throw new Error('Вставьте ' + spec.label + ' User Access Token.');
@@ -82,7 +91,7 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
     }
     return status();
   }
-  return { status, attach, diagnose, publisherConfig };
+  return { status, attach, diagnose, publishTestText, publisherConfig };
 }
 
 module.exports = { createMetaSettings };

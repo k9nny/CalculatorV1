@@ -788,6 +788,33 @@
       button.disabled = false;
     }
   });
+  $('threads-test-post').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const result = $('threads-diagnosis');
+    button.disabled = true;
+    result.textContent = 'Отправляем тестовый текст…';
+    try {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const reply = await api('threads/test-post', { method: 'POST', json: {} });
+        if (!reply.retryAfter) {
+          result.textContent = 'Threads подтвердил тестовую публикацию @' + reply.username;
+          if (reply.url) {
+            const link = document.createElement('a');
+            link.href = reply.url;
+            link.textContent = 'Открыть пост';
+            result.append(' · ', link);
+          }
+          return;
+        }
+        result.textContent = reply.message;
+        if (attempt < 3) await new Promise(resolve => setTimeout(resolve, Math.min(reply.retryAfter, 60) * 1000));
+      }
+    } catch (error) {
+      result.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
   ['instagram', 'threads'].forEach(platform => {
     $(platform + '-connect').addEventListener('submit', function (event) {
       event.preventDefault();
