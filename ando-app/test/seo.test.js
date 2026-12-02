@@ -120,3 +120,34 @@ test('seo: страницы услуг собраны, у каждой свои 
     assert.match(html, /data-entry="service-buyout"/);
   }
 });
+
+test('seo: гиды доступны из каталога и sitemap с уникальными каноническими адресами', async () => {
+  await withServer(async (base, dir, config) => {
+    const index = await (await fetch(base + '/cars/guides/')).text();
+    const xml = await (await fetch(base + '/sitemap.xml')).text();
+    const articlePaths = [...new Set([...index.matchAll(/href="\.\.\/\.\.\/(cars\/guides\/[a-z0-9-]+\/)"/g)].map((match) => '/' + match[1]))];
+    assert.equal(articlePaths.length, 10);
+    for (const articlePath of articlePaths) {
+      const url = base + articlePath;
+      const response = await fetch(url);
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      assert.ok(html.includes(`<link rel="canonical" href="${url}">`));
+      assert.equal((html.match(/<h1>/g) || []).length, 1);
+      assert.ok(xml.includes(`<loc>${url}</loc>`));
+      assert.ok(ld(html).some((item) => item['@type'] === 'Article'));
+    }
+    assert.match(await (await fetch(base + '/cars/')).text(), /href="guides\/"/);
+    assert.equal((await fetch(base + '/cars/guides/missing/')).status, 404);
+    const redirect = await fetch(base + '/cars/guides', { redirect: 'manual' });
+    assert.equal(redirect.headers.get('location'), '/cars/guides/');
+
+    const budget = base + '/cars/guides/avto-do-300-tysyach/';
+    assert.match(await (await fetch(budget)).text(), /нет машин в наличии/);
+    const catalog = { cars: CARS.map((car) => ({ ...car, price: 250000 })) };
+    fs.writeFileSync(config.carsFile, JSON.stringify(catalog));
+    const withStock = await (await fetch(budget)).text();
+    assert.match(withStock, /href="\.\.\/\.\.\/\.\.\/cars\/120\/"/);
+    assert.doesNotMatch(withStock, /cars\/(101|121|122)\//);
+  }, { siteUrl: '' });
+});

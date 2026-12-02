@@ -178,6 +178,7 @@ function footer(root, { scripts = true } = {}) {
         <a href="${home}#process">Выкуп авто</a>
 ${PAGES.map((p) => `        <a href="${root}${p.slug}/">${esc(p.nav)}</a>`).join('\n')}
         <a href="${root}cars/">Машины в продаже</a>
+        <a href="${root}cars/guides/">Гиды по покупке и продаже</a>
         <a href="${VK_URL}" target="_blank" rel="noopener">ВКонтакте</a>
         <a href="tel:${PHONE}">${PHONE_LABEL}</a>
       </nav>

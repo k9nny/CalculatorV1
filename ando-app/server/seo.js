@@ -12,6 +12,7 @@ const L = require('./site-layout');
 const { autotekaUrl } = require('./listing-parser');
 const { readCatalog } = require('./catalog');
 const { specRows } = require('./car-specs');
+const guidePages = require('./guides');
 
 const esc = L.esc;
 const num = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/[   ]/g, ' ');
@@ -216,6 +217,7 @@ function listPage(site, cars) {
       ${n ? `<div class="cards">\n${items}\n      </div>` : '<p class="empty-note">Сейчас все машины проданы. Позвоните — расскажем, что скоро появится.</p>'}
       <div class="related">
         <a href="${root}app/">Каталог с фильтрами</a>
+        <a href="guides/">Гиды по покупке авто</a>
         <a href="${root}">Продать свою машину</a>
       </div>
     </div>
@@ -228,6 +230,8 @@ function sitemap(site, cars, updated) {
     { loc: site, lastmod: updated, priority: '1.0' },
     ...L.PAGES.map((p) => ({ loc: site + p.slug + '/', priority: '0.8' })),
     { loc: site + 'cars/', lastmod: updated, priority: '0.9' },
+    { loc: site + 'cars/guides/', priority: '0.7' },
+    ...guidePages.guides.map((guide) => ({ loc: site + 'cars/guides/' + guide.slug + '/', priority: '0.6' })),
     ...cars.filter((c) => !c.demo).map((c) => ({ loc: `${site}cars/${encodeURIComponent(c.id)}/`, lastmod: c.publishedAt, priority: '0.7' }))
   ];
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -306,6 +310,20 @@ function createSeo(config, deps = {}) {
         return true;
       }
       if (pathname === '/cars') { res.writeHead(301, { Location: '/cars/' }); res.end(); return true; }
+      if (pathname === '/cars/guides' || pathname === guidePages.path) {
+        if (!pathname.endsWith('/')) { res.writeHead(301, { Location: guidePages.path }); res.end(); return true; }
+        send(res, 200, html, guidePages.indexPage(siteBase(req, config)));
+        return true;
+      }
+      if (pathname.startsWith(guidePages.path)) {
+        const slug = pathname.slice(guidePages.path.length).replace(/\/$/, '');
+        const guide = guidePages.guides.find((item) => item.slug === slug);
+        if (!guide) { send(res, 404, 'text/plain; charset=utf-8', 'Такого гида нет.'); return true; }
+        if (!pathname.endsWith('/')) { res.writeHead(301, { Location: pathname + '/' }); res.end(); return true; }
+        const cars = guide.budget ? readCatalog(config.carsFile).cars : [];
+        send(res, 200, html, guidePages.articlePage(siteBase(req, config), guide, cars));
+        return true;
+      }
       if (pathname === '/cars/indexnow.txt') { send(res, 200, 'text/plain; charset=utf-8', indexNow.key()); return true; }
       if (pathname === '/cars/' || pathname === '/cars/index.html') {
         const cars = readCatalog(config.carsFile).cars.filter(visible);
