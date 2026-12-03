@@ -530,10 +530,18 @@ function createApp(config = readConfig(), deps = {}) {
           ['Instagram не подтвердил доступ к публикациям.', 'Проверка разрешения на публикацию'],
           ['Начато другое подключение Instagram.', 'Подтверждение активной попытки']
         ];
-        const stage = stages.find(([prefix]) => message.startsWith(prefix))?.[1] || 'Сохранение подключения или связь с Meta';
+        const taggedStages = new Map([
+          ['exchange', 'Обмен кода Meta'],
+          ['accountLookup', 'Получение доступных аккаунтов Instagram'],
+          ['publishing', 'Проверка разрешения на публикацию'],
+          ['profile', 'Проверка профиля Instagram']
+        ]);
+        const stage = taggedStages.get(error?.oauthStage) || stages.find(([prefix]) => message.startsWith(prefix))?.[1] ||
+          (error?.syscall ? 'Запись подключения в CRM' : 'Сохранение подключения или связь с Meta');
+        const network = error?.network === true ? ' Сервер не получил ответ от Meta.' : '';
         const code = Number.isSafeInteger(error?.code) && error.code > 0 && error.code <= 99999999 ? ' Код Meta: ' + error.code + '.' : '';
         const subcode = Number.isSafeInteger(error?.subcode) && error.subcode > 0 && error.subcode <= 99999999 ? ' Подкод: ' + error.subcode + '.' : '';
-        res.end('Instagram не подключился. Этап: ' + stage + '.' + code + subcode);
+        res.end('Instagram не подключился. Этап: ' + stage + '.' + network + code + subcode);
       });
       return;
     }

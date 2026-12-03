@@ -508,7 +508,13 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
     const url = new URL('https://graph.facebook.com/v27.0/oauth/access_token');
     url.search = new URLSearchParams({ client_id: attempt.appId, client_secret: attempt.appSecret,
       redirect_uri: attempt.redirectUri, code }).toString();
-    const result = check(await request({ url: url.href, timeoutMs: 15000 }), 'Instagram OAuth', 'обмен кода').body;
+    let result;
+    try {
+      result = check(await request({ url: url.href, timeoutMs: 15000 }), 'Instagram OAuth', 'обмен кода').body;
+    } catch (error) {
+      error.oauthStage = 'exchange';
+      throw error;
+    }
     if (!result?.access_token) throw failure('Meta не выдала токен Unified Login');
     const seconds = Number(result.expires_in) || 0;
     const expiration = seconds > 0 ? new Date(now().getTime() + seconds * 1000).toISOString() : '';
@@ -517,6 +523,18 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
       canSave: () => latestLogin === attempt.state
     });
     return attempt.returnPath;
+  }
+
+  async function probeLoginNetwork() {
+    try {
+      const result = await request({ url: 'https://graph.facebook.com/v27.0/oauth/access_token', timeoutMs: 6000 });
+      const code = result?.body?.error?.code;
+      return { graphResponded: Number.isSafeInteger(code) || (result?.status === 200 && result?.body != null),
+        httpStatus: Number.isSafeInteger(result?.status) ? result.status : null };
+    } catch (error) {
+      const code = error?.networkCode;
+      return { graphResponded: false, networkCode: /^(ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ERR_TLS_CERT_ALTNAME_INVALID|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE)$/.test(code || '') ? code : null };
+    }
   }
 
   async function subscribeComments() {
@@ -540,7 +558,7 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
     return { subscribed: true, field: 'comments' };
   }
 
-  return { handle, status, updateSettings, dryRun, processWebhookPayload, subscribeComments, startLogin, finishLogin, loginRedirect };
+  return { handle, status, updateSettings, dryRun, processWebhookPayload, subscribeComments, startLogin, finishLogin, loginRedirect, probeLoginNetwork };
 }
 
 module.exports = { createInstagramFunnel, matchKeyword, parseKeywords, verifySignature, OAUTH_CALLBACK };

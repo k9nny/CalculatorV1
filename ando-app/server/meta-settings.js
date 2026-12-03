@@ -31,7 +31,13 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
   async function get(origin, token, endpoint, fields, stage) {
     const url = new URL(origin + '/' + spec.version + '/' + endpoint);
     url.searchParams.set('fields', fields);
-    return check(await request({ url: url.href, timeoutMs: 10000, headers: { Authorization: 'Bearer ' + token } }), spec.label, stage).body;
+    try {
+      return check(await request({ url: url.href, timeoutMs: 10000, headers: { Authorization: 'Bearer ' + token } }), spec.label, stage).body;
+    } catch (error) {
+      if (platform === 'instagram') error.oauthStage = (endpoint === 'me/assigned_instagram_accounts') ? 'accountLookup' :
+        (stage === 'проверка права публикации' ? 'publishing' : 'profile');
+      throw error;
+    }
   }
   async function verifyPublishing(origin, token, id) {
     const quota = await get(origin, token, id + '/' + spec.limit, 'quota_usage', 'проверка права публикации');

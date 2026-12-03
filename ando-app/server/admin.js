@@ -509,6 +509,9 @@ function createAdmin(config, opts = {}) {
         catch (error) { return json(res, 400, { error: error.message }); }
       }
     }
+    if (funnel && pathname === '/api/admin/instagram/funnel/connectivity' && m === 'GET') {
+      return json(res, 200, await funnel.probeLoginNetwork());
+    }
     if (funnel && pathname === '/api/admin/instagram/funnel/login' && m === 'POST') {
       try { return json(res, 200, funnel.startLogin(await readJson(req), '/app/' + slug() + '/#settings')); }
       catch (error) { return json(res, 400, { error: error.message }); }
