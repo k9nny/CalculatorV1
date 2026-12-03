@@ -77,7 +77,7 @@ function header(root, { sellHere = false } = {}) {
   <div class="wrap">
     <a class="brand" href="${home}" aria-label="${BRAND}, на главную">
       ${WORDMARK}
-      <span class="brand-sub">АВТО<small>выкуп и продажа</small></span>
+      <span class="brand-sub">АВТО<small>лучшие авто в СНГ</small></span>
     </a>
     <nav class="nav" aria-label="Разделы">
       <a href="${home}#process">Выкуп</a>
@@ -172,7 +172,7 @@ function footer(root, { scripts = true } = {}) {
     <div class="footer-top">
       <a class="brand" href="${home}" aria-label="${BRAND}, на главную">
       ${WORDMARK}
-      <span class="brand-sub">АВТО<small>выкуп и продажа</small></span>
+      <span class="brand-sub">АВТО<small>лучшие авто в СНГ</small></span>
       </a>
       <nav class="footer-nav" aria-label="Разделы в подвале">
         <a href="${home}#process">Выкуп авто</a>
@@ -213,12 +213,13 @@ function orgJsonLd(siteUrl) {
     '@type': 'AutoDealer',
     '@id': siteUrl + '#org',
     name: BRAND,
+    slogan: 'Самые качественные подержанные автомобили в СНГ',
     url: siteUrl,
     logo: siteUrl + 'assets/logo.png',
     image: siteUrl + 'assets/og.jpg',
     telephone: PHONE,
     priceRange: '₽₽',
-    areaServed: [{ '@type': 'City', name: 'Москва' }, { '@type': 'AdministrativeArea', name: 'Московская область' }],
+    areaServed: [{ '@type': 'City', name: 'Москва' }, { '@type': 'AdministrativeArea', name: 'Московская область' }, { '@type': 'Place', name: 'СНГ' }],
     sameAs: SAME_AS,
     legalName: SELLER.name,
     taxID: SELLER.inn

@@ -195,11 +195,11 @@ function listPage(site, cars) {
         </div>
       </article>`;
   }).join('\n');
-  const lead = n ? `${n} ${plural(n, 'машина', 'машины', 'машин')} в каталоге. Откройте карточку, чтобы посмотреть фото, цену и записаться на осмотр.`
+  const lead = n ? `${n} ${plural(n, 'машина', 'машины', 'машин')} после строгого отбора в каталоге ANDO AUTO. Откройте карточку, чтобы посмотреть фото, проверку и записаться на осмотр.`
     : 'Сейчас все машины проданы. Новые появляются каждую неделю.';
   return L.head({
-    root, siteUrl: site, title: `Авто с пробегом в Москве — купить проверенную машину | ${L.BRAND}`,
-    description: 'Автомобили с пробегом в каталоге ANDO AUTO. Фотографии, характеристики и запись на осмотр.',
+    root, siteUrl: site, title: `Самые качественные подержанные авто в СНГ — каталог | ${L.BRAND}`,
+    description: 'Каталог самых качественных подержанных автомобилей в СНГ от ANDO AUTO. Строгий отбор, проверенная история, реальные фото и запись на осмотр.',
     canonical: url,
     jsonLd: [L.orgJsonLd(site), L.breadcrumbsJsonLd(site, [{ name: 'Машины в продаже', url }]),
       { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: cars.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: `${url}${encodeURIComponent(c.id)}/`, name: title(c) })) }]
@@ -208,7 +208,7 @@ function listPage(site, cars) {
   <section class="car-hero dark">
     <div class="wrap">
       ${L.crumbs(root, [{ name: 'Машины в продаже' }])}
-      <h1>Авто с пробегом в Москве</h1>
+      <h1>Самые качественные подержанные авто в СНГ</h1>
       <p class="car-sub">${esc(lead)}</p>
     </div>
   </section>
