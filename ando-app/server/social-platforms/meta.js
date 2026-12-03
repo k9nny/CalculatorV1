@@ -14,7 +14,9 @@ function createMetaPublisher(config, platform, opts = {}) {
   const name = instagram ? 'Instagram' : 'Threads';
   const version = config[platform + 'ApiVersion'] || (instagram ? 'v27.0' : 'v1.0');
   if (!/^v\d+\.\d+$/.test(version)) throw failure(`${name}: неверная версия API`);
-  const instagramOrigin = config.instagramUnifiedLogin ? 'https://graph.facebook.com' : 'https://graph.instagram.com';
+  const instagramOrigin = config.instagramUnifiedLogin
+    ? (String(config.instagramGraphApiBase || '').trim().replace(/\/+$/, '') || 'https://graph.facebook.com')
+    : 'https://graph.instagram.com';
   const origin = instagram ? instagramOrigin : 'https://graph.threads.com';
   const token = createMetaToken(config, platform, opts);
   const createEndpoint = `${userId}/${instagram ? 'media' : 'threads'}`;

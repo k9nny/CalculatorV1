@@ -887,7 +887,7 @@
     if (data.loginRedirect) $('ig-login-redirect').textContent = data.loginRedirect;
     for (const key of ['enabled', 'publicReplyEnabled']) fields[key].checked = s[key];
     fields.keywords.value = s.keywords.join(', ');
-    for (const key of ['telegramUrl', 'dmText', 'publicReplyText']) fields[key].value = s[key];
+    for (const key of ['graphApiBase', 'telegramUrl', 'dmText', 'publicReplyText']) fields[key].value = s[key] || '';
     for (const [key, saved] of [['verifyToken', s.hasVerifyToken], ['appSecret', s.hasAppSecret]]) {
       fields[key].value = '';
       fields[key].placeholder = saved ? 'Сохранено, оставьте пустым' : '';
@@ -921,6 +921,19 @@
     for (const key of ['enabled', 'publicReplyEnabled']) json[key] = fields[key].checked;
     api('instagram/funnel', { method: 'POST', json }).then(showFunnel)
       .catch(err => { $('ig-funnel-status').textContent = err.message; });
+  });
+  $('ig-funnel-connectivity').addEventListener('click', event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    $('ig-funnel-status').textContent = 'Проверяем связь сервера с Meta…';
+    api('instagram/funnel/connectivity')
+      .then(data => {
+        $('ig-funnel-status').textContent = data.graphResponded
+          ? 'Сервер видит Meta Graph API' + (data.viaRelay ? ' (через посредника)' : ' (напрямую)') + ', HTTP ' + data.httpStatus + '.'
+          : 'Сервер не получил ответ от Meta Graph API' + (data.viaRelay ? ' через посредника' : ' напрямую') + (data.networkCode ? ' (' + data.networkCode + ')' : '') + '.';
+      })
+      .catch(err => { $('ig-funnel-status').textContent = err.message; })
+      .finally(() => { button.disabled = false; });
   });
   $('ig-funnel-subscribe').addEventListener('click', event => {
     const button = event.currentTarget;

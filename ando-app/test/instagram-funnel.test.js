@@ -168,7 +168,7 @@ test('instagram funnel: POST webhook enforces signature, sends Private Reply DM 
     assert.equal(dmCall.url, 'https://graph.facebook.com/v27.0/17841400000000001/messages');
     const dmBody = JSON.parse(dmCall.body);
     assert.deepEqual(dmBody.recipient, { comment_id: 'c_match_1' });
-    assert.match(dmBody.message.text, /https:\/\/andoauto\.ru\/cars\//);
+    assert.match(dmBody.message.text, /https:\/\/andoauto\.ru\/app\//);
     assert.ok(dmBody.message.text.includes(config.phoneLabel));
     assert.match(dmBody.message.text, /https:\/\/t\.me\/andoavtomsk/);
     assert.match(dmBody.message.text, /https:\/\/andoauto\.ru\/cars\/107\//);
@@ -270,4 +270,77 @@ test('Instagram OAuth: code exchange only after correct state; credentials never
     await assert.rejects(() => funnel.finishLogin(callback), /устарела/);
     assert.equal(callCount, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Instagram Graph API relay: routes probe, OAuth, account lookup, publishing check, subscribe, DM and reply via configured HTTPS relay', async () => {
+  const { dir, config } = makeTempConfig();
+  const seenUrls = [];
+  const relay = 'https://ando-meta.example.workers.dev';
+  const mockTransport = async (req) => {
+    seenUrls.push(`${req.method || 'GET'} ${req.url}`);
+    const u = new URL(req.url);
+    assert.equal(u.origin, relay);
+    if (u.pathname === '/v27.0/oauth/access_token') {
+      if (!u.searchParams.get('code')) return { status: 400, body: { error: { code: 101 } } };
+      return { status: 200, body: { access_token: 'RELAY_META_TOKEN_1234567890', expires_in: 3600 } };
+    }
+    if (u.pathname === '/v27.0/me/assigned_instagram_accounts') {
+      return { status: 200, body: { data: [{ id: '17841400000000001', username: 'ando.auto' }] } };
+    }
+    if (u.pathname === '/v27.0/17841400000000001/content_publishing_limit') {
+      return { status: 200, body: { data: [{ quota_usage: 0 }] } };
+    }
+    if (u.pathname === '/v27.0/17841400000000001/subscribed_apps') {
+      return { status: 200, body: { success: true } };
+    }
+    if (u.pathname === '/v27.0/17841400000000001/messages') {
+      return { status: 200, body: { message_id: 'm_relay_1' } };
+    }
+    if (u.pathname === '/v27.0/c_relay_1/replies') {
+      return { status: 200, body: { id: 'r_relay_1' } };
+    }
+    throw new Error('Unexpected URL: ' + req.url);
+  };
+
+  const { createMetaSettings } = require('../server/meta-settings');
+  let funnel;
+  const instagram = createMetaSettings(config, 'instagram', {
+    request: mockTransport,
+    graphOrigin: () => funnel.graphOrigin()
+  });
+  funnel = createInstagramFunnel({ config, instagram, transport: mockTransport, log: () => {} });
+  try {
+    assert.throws(() => funnel.updateSettings({ graphApiBase: 'http://insecure.example' }), /Адрес посредника Meta/);
+    assert.throws(() => funnel.updateSettings({ graphApiBase: 'https://ando-meta.example.workers.dev/path' }), /Адрес посредника Meta/);
+
+    const st = funnel.updateSettings({ graphApiBase: relay + '/' });
+    assert.equal(st.settings.graphApiBase, relay);
+
+    const probe = await funnel.probeLoginNetwork();
+    assert.deepEqual(probe, { graphResponded: true, httpStatus: 400, viaRelay: true });
+
+    const start = funnel.startLogin({ appId: '1733413504885262', configId: '1662636628666486' }, '/app/example/#settings');
+    const state = new URL(start.url).searchParams.get('state');
+    await funnel.finishLogin(new URLSearchParams({ state, code: 'code-ok' }));
+    assert.equal(instagram.status().connected, true);
+    assert.equal(instagram.status().username, 'ando.auto');
+
+    funnel.updateSettings({ enabled: true });
+    assert.deepEqual(await funnel.subscribeComments(), { subscribed: true, field: 'comments' });
+
+    for (const variant of ['каталог', 'Каталог', 'КАТАЛОГ']) {
+      assert.equal(matchKeyword(variant, ['каталог']), 'каталог');
+    }
+    const res = await funnel.processWebhookPayload({
+      object: 'instagram',
+      entry: [{ id: '17841400000000001', changes: [{ field: 'comments', value: {
+        comment_id: 'c_relay_1', text: 'Каталог', from: { id: '555', username: 'client1' },
+        media: { id: '999', media_product_type: 'REELS' }
+      } }] }]
+    });
+    assert.equal(res.sent, 1);
+    assert.ok(seenUrls.every(u => u.includes(relay)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

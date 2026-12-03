@@ -96,6 +96,7 @@ function readConfig(env = process.env) {
     llm: { baseUrl: env.LLM_BASE_URL || '', apiKey: env.LLM_API_KEY || '', model: env.LLM_MODEL || '', vision: env.LLM_VISION !== '0' },
     instagramAppSecret: env.INSTAGRAM_APP_SECRET || '',
     instagramWebhookVerifyToken: env.INSTAGRAM_WEBHOOK_VERIFY_TOKEN || '',
+    instagramGraphApiBase: env.INSTAGRAM_GRAPH_API_BASE || '',
     phoneLabel: env.PHONE_LABEL || '+7 928 333-95-70'
   };
 }
@@ -178,7 +179,9 @@ function servicesFor(config, deps = {}) {
     const vk = deps.vk || createVk(config);
     const specs = deps.specs !== undefined ? deps.specs : createCarSpecs(smartParser(config));
     const market = deps.market !== undefined ? deps.market : createMarketPrice(smartParser(config));
-    const instagram = createMetaSettings(config, 'instagram', { request: deps.instagramTransport });
+    let instagramFunnel;
+    const instagramGraphOrigin = () => instagramFunnel ? instagramFunnel.graphOrigin() : (config.instagramGraphApiBase || 'https://graph.facebook.com');
+    const instagram = createMetaSettings(config, 'instagram', { request: deps.instagramTransport, graphOrigin: instagramGraphOrigin });
     const threads = createMetaSettings(config, 'threads', { request: deps.threadsTransport });
     const youtube = createYouTubeSettings(config, { request: deps.youtubeTransport });
     const renditions = createPhotoRenditions(config);
@@ -251,7 +254,7 @@ function servicesFor(config, deps = {}) {
       }
     });
     const afterPublish = deps.afterPublish || createAfterPublish({ config, specs, market });
-    const instagramFunnel = createInstagramFunnel({ config, instagram, social, transport: deps.instagramTransport });
+    instagramFunnel = createInstagramFunnel({ config, instagram, social, transport: deps.instagramTransport });
     const all = { vk, afterPublish, specs, social, instagram, instagramFunnel, threads, youtube, renditions, renderJobs, workerToken, configureWorker, buildStoryboard };
     if (deps.vk || deps.afterPublish) return all;
     services.set(config.leadsLog, all);

@@ -180,12 +180,14 @@
           <label><input name="enabled" type="checkbox"> Включить автоответы</label>
           <label class="field">Verify Token<input type="password" name="verifyToken" autocomplete="new-password"></label>
           <label class="field">Meta App Secret<input type="password" name="appSecret" autocomplete="new-password"></label>
+          <label class="field">Адрес посредника Meta (Cloudflare, если сервер в РФ)<input type="url" name="graphApiBase" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://ando-meta.имя.workers.dev"></label>
           <label class="field">Кодовые слова<input name="keywords" value="каталог" required></label>
           <label class="field">Telegram-канал<input name="telegramUrl" type="url"></label>
           <label class="field">Текст в Директ<textarea name="dmText" maxlength="1000"></textarea></label>
           <label><input name="publicReplyEnabled" type="checkbox" checked> Ответить публично после подтверждённого Директа</label>
           <label class="field">Публичный ответ<input name="publicReplyText" maxlength="300"></label>
           <button class="btn" type="submit">Сохранить воронку</button>
+          <button class="btn btn-ghost" id="ig-funnel-connectivity" type="button">Проверить связь с Meta</button>
           <button class="btn btn-ghost" id="ig-funnel-subscribe" type="button">Подписать аккаунт на комментарии</button>
         </form>
         <p id="ig-funnel-status" class="hint" role="status"></p>

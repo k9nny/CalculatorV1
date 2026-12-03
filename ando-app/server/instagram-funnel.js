@@ -4,8 +4,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createMetaToken } = require('./social-platforms/tokens');
-const instagramApiOrigin = account => account.instagramUnifiedLogin ? 'https://graph.facebook.com' : 'https://graph.instagram.com';
+const DEFAULT_GRAPH_ORIGIN = 'https://graph.facebook.com';
 const { transport, check, numericId, failure } = require('./social-platforms/common');
+
+function normalizeGraphApiBase(value) {
+  const raw = String(value || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(raw)) {
+    throw new Error('Адрес посредника Meta — вида https://ando-meta.имя.workers.dev (без пути в конце)');
+  }
+  const url = new URL(raw);
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Адрес посредника Meta — вида https://ando-meta.имя.workers.dev (без пути в конце)');
+  }
+  return url.origin;
+}
 
 const DEFAULT_KEYWORDS = ['каталог'];
 const DEFAULT_PUBLIC_REPLY = 'Отправили в директ! Если сообщения нет, загляните в “Запросы”';
@@ -145,16 +158,27 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
 
   function effectiveSettings() {
     const s = state.settings || {};
+    let graphApiBase = '';
+    try { graphApiBase = normalizeGraphApiBase(s.graphApiBase || config.instagramGraphApiBase || ''); } catch { graphApiBase = ''; }
     return {
       enabled: Boolean(s.enabled),
       verifyToken: s.verifyToken || config.instagramWebhookVerifyToken || '',
       appSecret: s.appSecret || config.instagramAppSecret || '',
+      graphApiBase,
       keywords: Array.isArray(s.keywords) && s.keywords.length ? s.keywords : DEFAULT_KEYWORDS,
       dmText: typeof s.dmText === 'string' && s.dmText.trim() ? s.dmText : defaultDmText(),
       telegramUrl: typeof s.telegramUrl === 'string' && s.telegramUrl.trim() ? s.telegramUrl.trim() : defaultTelegramUrl(config),
       publicReplyEnabled: s.publicReplyEnabled !== false,
       publicReplyText: typeof s.publicReplyText === 'string' && s.publicReplyText.trim() ? s.publicReplyText : DEFAULT_PUBLIC_REPLY
     };
+  }
+
+  function graphOrigin() {
+    return effectiveSettings().graphApiBase || DEFAULT_GRAPH_ORIGIN;
+  }
+
+  function instagramApiOrigin(account) {
+    return account.instagramUnifiedLogin ? (String(account.instagramGraphApiBase || '').trim().replace(/\/+$/, '') || graphOrigin()) : 'https://graph.instagram.com';
   }
 
   function status(webhookBase) {
@@ -167,6 +191,7 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
         enabled: s.enabled,
         hasVerifyToken: Boolean(s.verifyToken),
         hasAppSecret: Boolean(s.appSecret),
+        graphApiBase: s.graphApiBase,
         keywords: s.keywords,
         dmText: s.dmText,
         telegramUrl: s.telegramUrl,
@@ -194,6 +219,9 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
         if (secret.length > 256 || /[\r\n]/.test(secret)) throw new Error('Некорректный App Secret');
         next.appSecret = secret;
       }
+    }
+    if (input.graphApiBase !== undefined) {
+      next.graphApiBase = normalizeGraphApiBase(input.graphApiBase);
     }
     if (input.keywords !== undefined) {
       const kw = parseKeywords(input.keywords);
@@ -252,7 +280,7 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
   }
 
   function renderDmText(settings, mediaId) {
-    const site = new URL('/cars/', defaultSiteUrl(config)).href;
+    const site = new URL('/app/', defaultSiteUrl(config)).href;
     const telegram = settings.telegramUrl || defaultTelegramUrl(config);
     const phone = String(config.phoneLabel || '').trim();
     const carLink = findCarLinkForMedia(mediaId);
@@ -505,7 +533,7 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
     pendingLogin = null;
     const code = query.get('code');
     if (!code || query.has('error')) throw failure('Вход Meta отменён. Начните подключение заново из CRM.');
-    const url = new URL('https://graph.facebook.com/v27.0/oauth/access_token');
+    const url = new URL('/v27.0/oauth/access_token', graphOrigin());
     url.search = new URLSearchParams({ client_id: attempt.appId, client_secret: attempt.appSecret,
       redirect_uri: attempt.redirectUri, code }).toString();
     let result;
@@ -526,14 +554,16 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
   }
 
   async function probeLoginNetwork() {
+    const origin = graphOrigin();
+    const viaRelay = origin !== DEFAULT_GRAPH_ORIGIN;
     try {
-      const result = await request({ url: 'https://graph.facebook.com/v27.0/oauth/access_token', timeoutMs: 6000 });
+      const result = await request({ url: new URL('/v27.0/oauth/access_token', origin).href, timeoutMs: 6000 });
       const code = result?.body?.error?.code;
       return { graphResponded: Number.isSafeInteger(code) || (result?.status === 200 && result?.body != null),
-        httpStatus: Number.isSafeInteger(result?.status) ? result.status : null };
+        httpStatus: Number.isSafeInteger(result?.status) ? result.status : null, viaRelay };
     } catch (error) {
       const code = error?.networkCode;
-      return { graphResponded: false, networkCode: /^(ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ERR_TLS_CERT_ALTNAME_INVALID|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE)$/.test(code || '') ? code : null };
+      return { graphResponded: false, viaRelay, networkCode: /^(ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ERR_TLS_CERT_ALTNAME_INVALID|CERT_HAS_EXPIRED|UNABLE_TO_VERIFY_LEAF_SIGNATURE)$/.test(code || '') ? code : null };
     }
   }
 
@@ -558,7 +588,7 @@ function createInstagramFunnel({ config, instagram, social = null, transport: cu
     return { subscribed: true, field: 'comments' };
   }
 
-  return { handle, status, updateSettings, dryRun, processWebhookPayload, subscribeComments, startLogin, finishLogin, loginRedirect, probeLoginNetwork };
+  return { handle, status, updateSettings, dryRun, processWebhookPayload, subscribeComments, startLogin, finishLogin, loginRedirect, probeLoginNetwork, graphOrigin };
 }
 
 module.exports = { createInstagramFunnel, matchKeyword, parseKeywords, verifySignature, OAUTH_CALLBACK };

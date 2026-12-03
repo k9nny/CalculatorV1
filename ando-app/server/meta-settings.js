@@ -12,9 +12,13 @@ const platforms = {
   threads: { label: 'Threads', origin: 'https://graph.threads.com', version: 'v1.0', fields: 'id,username', limit: 'threads_publishing_limit' }
 };
 
-function createMetaSettings(config, platform, { request = transport, now = () => new Date() } = {}) {
+function createMetaSettings(config, platform, { request = transport, now = () => new Date(), graphOrigin = null } = {}) {
   const spec = platforms[platform];
   const file = path.join(path.dirname(config.leadsLog), platform + '.json');
+  const unifiedOrigin = () => {
+    const custom = typeof graphOrigin === 'function' ? graphOrigin() : config.instagramGraphApiBase;
+    return String(custom || '').trim().replace(/\/+$/, '') || 'https://graph.facebook.com';
+  };
   function read() {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return null; throw error; }
@@ -26,7 +30,10 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
   }
   function publisherConfig() {
     const state = read();
-    return state && { ...config, ...state, [platform + 'ApiVersion']: spec.version };
+    if (!state) return null;
+    const base = { ...config, ...state, [platform + 'ApiVersion']: spec.version };
+    if (platform === 'instagram' && state.instagramUnifiedLogin) base.instagramGraphApiBase = unifiedOrigin();
+    return base;
   }
   async function get(origin, token, endpoint, fields, stage) {
     const url = new URL(origin + '/' + spec.version + '/' + endpoint);
@@ -47,7 +54,7 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
     const settings = publisherConfig();
     if (!settings) throw new Error('Сначала подключите ' + spec.label + '.');
     const token = await createMetaToken(settings, platform, { transport: request, now }).get();
-    const origin = settings.instagramUnifiedLogin && platform === 'instagram' ? 'https://graph.facebook.com' : spec.origin;
+    const origin = settings.instagramUnifiedLogin && platform === 'instagram' ? unifiedOrigin() : spec.origin;
     await verifyPublishing(origin, token, numericId(settings[platform + 'UserId'], spec.label));
     return status();
   }
@@ -81,7 +88,7 @@ function createMetaSettings(config, platform, { request = transport, now = () =>
       }
     }
     if (!profile && platform === 'instagram') {
-      origin = 'https://graph.facebook.com';
+      origin = unifiedOrigin();
       const accounts = await get(origin, accessToken, 'me/assigned_instagram_accounts', 'id,username', 'проверка единого входа');
       if (accounts?.data?.length !== 1 || accounts.paging?.next) {
         throw new Error('В Meta предоставьте приложению доступ ровно к одному аккаунту Instagram.');
