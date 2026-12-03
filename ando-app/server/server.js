@@ -513,10 +513,27 @@ function createApp(config = readConfig(), deps = {}) {
       instagramFunnel.finishLogin(query).then(returnPath => {
         res.writeHead(303, { Location: returnPath, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
         res.end();
-      }).catch(() => {
+      }).catch(error => {
         res.writeHead(400, { ...SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8',
           'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
-        res.end('Instagram не подключился. Вернитесь в CRM, начните подключение заново и выберите только @ando.auto.');
+        // Do not return or log provider messages, OAuth parameters, tokens or secrets.
+        const message = String(error?.message || '');
+        const stages = [
+          ['Ссылка подключения Instagram устарела.', 'Проверка сессии входа'],
+          ['Вход Meta отменён.', 'Подтверждение в Meta'],
+          ['Instagram OAuth:', 'Обмен кода Meta'],
+          ['Meta не выдала токен', 'Выдача токена Meta'],
+          ['Instagram: API отклонил запрос на этапе «проверка единого входа»', 'Получение доступных аккаунтов Instagram'],
+          ['В Meta предоставьте приложению доступ ровно к одному аккаунту Instagram.', 'Выбор аккаунта Instagram'],
+          ['Выберите только нужный Instagram-аккаунт', 'Выбор аккаунта Instagram'],
+          ['Instagram: API отклонил запрос на этапе «проверка права публикации»', 'Проверка разрешения на публикацию'],
+          ['Instagram не подтвердил доступ к публикациям.', 'Проверка разрешения на публикацию'],
+          ['Начато другое подключение Instagram.', 'Подтверждение активной попытки']
+        ];
+        const stage = stages.find(([prefix]) => message.startsWith(prefix))?.[1] || 'Сохранение подключения или связь с Meta';
+        const code = Number.isSafeInteger(error?.code) && error.code > 0 && error.code <= 99999999 ? ' Код Meta: ' + error.code + '.' : '';
+        const subcode = Number.isSafeInteger(error?.subcode) && error.subcode > 0 && error.subcode <= 99999999 ? ' Подкод: ' + error.subcode + '.' : '';
+        res.end('Instagram не подключился. Этап: ' + stage + '.' + code + subcode);
       });
       return;
     }
