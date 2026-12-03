@@ -13,6 +13,22 @@ export default {
     const url = new URL(request.url);
     const method = request.method;
 
+    // Прокси публичной политики конфиденциальности для краулера Meta (проверка при публикации приложения).
+    if ((method === 'GET' || method === 'HEAD') && url.pathname === '/privacy.html') {
+      const upstream = await fetch('https://andoauto.ru/privacy.html', {
+        method,
+        cf: { cacheTtl: 3600, cacheEverything: true }
+      });
+      if (!upstream.ok) return new Response('Not found', { status: upstream.status });
+      return new Response(method === 'HEAD' ? null : upstream.body, {
+        status: 200,
+        headers: {
+          'content-type': upstream.headers.get('content-type') || 'text/html; charset=utf-8',
+          'cache-control': 'public, max-age=3600'
+        }
+      });
+    }
+
     // Прокси публичных обложек авто для краулера Meta (Threads / Instagram) через глобальный edge Cloudflare.
     if (method === 'GET' || method === 'HEAD') {
       const carMatch = MEDIA_CAR_ALLOWED.exec(url.pathname);
