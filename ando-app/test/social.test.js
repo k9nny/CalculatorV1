@@ -297,3 +297,39 @@ test('Reels + Shorts: один предпросмотр, подтвержден�
   assert.deepEqual(calls, ['instagram', 'youtube', 'youtube']);
   assert.deepEqual(social.list()[0].jobs.map(j => j.url), ['https://example.com/instagram', 'https://example.com/youtube']);
 });
+
+test('посты: уведомление в Telegram не отправляется на промежуточных retry-повторах, а только при финальном статусе', async (t) => {
+  const h = setup(t);
+  let clock = Date.parse('2026-12-03T12:00:00Z');
+  const notifications = [];
+  let attempts = 0;
+  const flaky = {
+    key: 'threads:1',
+    name: 'Threads @ando.auto',
+    prepare: (m) => ({ text: m.text }),
+    async post() {
+      attempts++;
+      if (attempts < 3) throw Object.assign(new Error('Threads: временная ошибка 2207052'), { retryable: true, retryAfter: 30 });
+      return { id: 'th-ok', url: 'https://www.threads.com/@ando.auto/post/ok' };
+    }
+  };
+  const social = createSocial({
+    ...h.deps,
+    now: () => new Date(clock),
+    publishers: () => [flaky],
+    notify: async (b) => { notifications.push(b.jobs.map(j => j.status)); }
+  });
+  const batch = social.preview('123');
+  social.approve(batch.id);
+  await social.tick();
+  assert.equal(social.get(batch.id).jobs[0].status, 'retry');
+  assert.equal(notifications.length, 0);
+  clock += 31_000;
+  await social.tick();
+  assert.equal(social.get(batch.id).jobs[0].status, 'retry');
+  assert.equal(notifications.length, 0);
+  clock += 65_000;
+  await social.tick();
+  assert.equal(social.get(batch.id).jobs[0].status, 'posted');
+  assert.deepEqual(notifications, [['posted']]);
+});

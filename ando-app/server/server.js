@@ -228,9 +228,13 @@ function servicesFor(config, deps = {}) {
           imageAlternatives(original, car) {
             const cover = car?.photos?.[0];
             if (!/^img\/cars\//.test(cover || '') || !new URL(original).pathname.endsWith('/' + cover)) return;
+            const origin = instagramGraphOrigin();
+            const relay = origin && origin !== 'https://graph.facebook.com' ? origin : '';
+            const relayPhoto = relay && /^img\/cars\/[A-Za-z0-9._-]+\.(?:jpe?g|png|webp)$/i.test(cover)
+              ? new URL('/media/' + cover, relay).href : null;
             const alternateDomain = new URL(original).origin === 'https://andoauto.ru'
               ? new URL(new URL(original).pathname, 'https://andoavto.ru').href : null;
-            return [alternateDomain, ...renditions.urls({ ...car, photos: [cover] })];
+            return [relayPhoto, alternateDomain, ...renditions.urls({ ...car, photos: [cover] })];
           }
         });
         channels.push({ ...publisher, name: 'Threads @' + threadsAccount.threadsUsername,

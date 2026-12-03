@@ -240,31 +240,35 @@ function createSocial({ config, publishers, copywriter, renderedAsset, now = () 
     try {
       for (const batch of state.batches.filter((b) => b.approved)) {
         if (batch.scheduledAt && Date.parse(batch.scheduledAt) > now().getTime()) continue;
-        let changed = false;
+        let shouldNotify = false;
         for (const job of batch.jobs) {
           if (!['queued', 'retry'].includes(job.status) || (job.nextAt && Date.parse(job.nextAt) > now().getTime())) continue;
           let car;
           try { car = validate(batch, false); } catch (error) {
-            job.status = 'blocked'; job.error = error.message; save(); changed = true; continue;
+            job.status = 'blocked'; job.error = error.message; save(); shouldNotify = true; continue;
           }
           const publisher = publishers().find((p) => p.key === job.key);
-          if (!publisher) { job.status = 'blocked'; job.error = 'Канал отключён'; save(); changed = true; continue; }
+          if (!publisher) { job.status = 'blocked'; job.error = 'Канал отключён'; save(); shouldNotify = true; continue; }
           const prior = postedJob(batch.carId, batch.revision, job.key, batch.assetKey);
-          if (prior) { job.status = 'posted'; job.receipt = prior.receipt; job.postedAt = prior.postedAt; save(); changed = true; continue; }
+          if (prior) { job.status = 'posted'; job.receipt = prior.receipt; job.postedAt = prior.postedAt; save(); shouldNotify = true; continue; }
           job.status = 'sending'; job.attempts++; save();
           try {
             const receipt = await publisher.post(job.payload, { approved: batch.approved, car });
             job.status = 'posted'; job.receipt = receipt; job.postedAt = now().toISOString(); delete job.error;
+            shouldNotify = true;
           } catch (error) {
             job.error = error.message.slice(0, 300);
             if (error.retryable && job.attempts < 5) {
               job.status = 'retry';
               job.nextAt = new Date(now().getTime() + Math.max(Number(error.retryAfter) || 0, 30 * 2 ** (job.attempts - 1)) * 1000).toISOString();
-            } else job.status = error.uncertain ? 'review' : error.retryable ? 'failed' : 'blocked';
+            } else {
+              job.status = error.uncertain ? 'review' : error.retryable ? 'failed' : 'blocked';
+              shouldNotify = true;
+            }
           }
-          save(); changed = true;
+          save();
         }
-        if (changed) await notify(batch).catch(() => {});
+        if (shouldNotify) await notify(batch).catch(() => {});
       }
     } finally { busy = false; }
   }
