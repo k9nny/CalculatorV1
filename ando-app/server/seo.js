@@ -168,6 +168,7 @@ ${specs(c).map(([k, v]) => `          <div><dt>${esc(k)}</dt><dd>${esc(v)}</dd><
           ${c.status === 'reserved' ? '<span class="car-status">Забронирована</span>' : ''}
           <span class="car-price">${rub(c.price)}</span>
           ${c.price > 0 && c.marketPrice > c.price ? '<span class="deal good">Ниже рынка</span>' : ''}
+          <a class="btn btn-ghost btn-block" href="${esc(book)}">Полная карточка автомобиля</a>
           ${L.withRoot(L.leadForm(reserved ? 'Сообщить о снятии брони' : 'Осмотр автомобиля', { carId: c.id, reserved }), root)}
           <a class="btn btn-ghost btn-block" href="tel:${L.PHONE}">${L.ICON.phone}${L.PHONE_LABEL}</a>
           <p class="hint">Объявление № ${esc(c.id)}${c.city ? ' · ' + esc(c.city) : ''}</p>
@@ -185,10 +186,11 @@ function listPage(site, cars) {
   const items = cars.map((c) => {
     const ph = c.photos && c.photos[0] ? root + 'app/' + String(c.photos[0]).replace(/^\/+/, '') : '';
     const e = c.engine || {};
+    const detail = `${root}app/?car=${encodeURIComponent(c.id)}`;
     return `      <article class="card${c.status === 'reserved' ? ' is-reserved' : ''}">
-        <a class="card-media" href="${encodeURIComponent(c.id)}/">${ph ? `<div class="card-track"><img class="card-cover" src="${esc(ph)}" alt="${esc(title(c))}" loading="lazy" decoding="async"></div>` : ''}${c.status === 'reserved' ? '<span class="status reserved">Забронирована</span>' : ''}</a>
+        <a class="card-media" href="${esc(detail)}">${ph ? `<div class="card-track"><img class="card-cover" src="${esc(ph)}" alt="${esc(title(c))}" loading="lazy" decoding="async"></div>` : ''}${c.status === 'reserved' ? '<span class="status reserved">Забронирована</span>' : ''}</a>
         <div class="card-body">
-          <div class="card-head"><div><h2 class="card-title"><a href="${encodeURIComponent(c.id)}/">${esc(c.year + ' ' + c.make + ' ' + c.model)}</a></h2>
+          <div class="card-head"><div><h2 class="card-title"><a href="${esc(detail)}">${esc(c.year + ' ' + c.make + ' ' + c.model)}</a></h2>
           <p class="card-trim">${esc([c.generation, c.trim, c.body].filter(Boolean).join(' · '))}</p></div>
           <div class="card-price"><span class="price">${rub(c.price)}</span></div></div>
           <ul class="facts">${c.mileage != null ? `<li><span>${num(c.mileage)} км</span></li>` : ''}<li><span>${esc([e.volume ? Number(e.volume).toFixed(1) + ' л' : '', c.transmission].filter(Boolean).join(' · '))}</span></li></ul>

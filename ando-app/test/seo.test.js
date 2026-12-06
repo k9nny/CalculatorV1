@@ -39,6 +39,7 @@ test('seo: страница машины — заголовок, цена, ра�
     assert.doesNotMatch(html, /<script>alert/);
     assert.match(html, /Скол на капоте/);
     assert.match(html, /Ниже рынка/);
+    assert.match(html, /href="\.\.\/\.\.\/app\/\?car=120">Полная карточка автомобиля/);
     assert.doesNotMatch(html, /на 90\s000 ₽|1\s480\s000 ₽/);
     assert.match(html, /href="#inspection">Записаться на осмотр/);
     assert.match(html, /data-entry="web-car" data-type="buy" data-car="120"/);
@@ -72,9 +73,9 @@ test('seo: проданная — 410, несуществующая — 404, д�
 test('seo: список машин и карта сайта без проданных и демо', async () => {
   await withServer(async (base) => {
     const list = await (await fetch(base + '/cars/')).text();
-    assert.match(list, /href="120\/"/);
-    assert.match(list, /href="121\/"/);
-    assert.doesNotMatch(list, /href="122\/"/);
+    assert.match(list, /class="card-media" href="\.\.\/app\/\?car=120"/);
+    assert.match(list, /class="card-title"><a href="\.\.\/app\/\?car=121"/);
+    assert.doesNotMatch(list, /href="\.\.\/app\/\?car=122"/);
     const xml = await (await fetch(base + '/sitemap.xml', { headers: { 'X-Forwarded-Host': 'andoauto.ru', 'X-Forwarded-Proto': 'https' } })).text();
     assert.match(xml, /<loc>https:\/\/andoauto\.ru\/<\/loc>/);
     assert.match(xml, /<loc>https:\/\/andoauto\.ru\/vykup-avto-posle-dtp\/<\/loc>/);

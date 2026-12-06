@@ -280,10 +280,8 @@
       return utmSource ? href + (href.includes('?') ? '&' : '?') + 'utm_source=' + encodeURIComponent(utmSource) +
         (utmContent ? '&utm_content=' + encodeURIComponent(utmContent) : '') : href;
     }
-    // Страница машины на сервере (/cars/101/) видна поисковикам; на GitHub Pages сервера нет — открываем каталог.
-    var localCatalog = /github\.io$/.test(location.hostname) || location.protocol === 'file:';
     function PAGE(id) {
-      return attributed(localCatalog ? APP + '?car=' + encodeURIComponent(id) : 'cars/' + encodeURIComponent(id) + '/');
+      return attributed(APP + '?car=' + encodeURIComponent(id));
     }
     function fail() {
       list.innerHTML = '<p class="stock-note">Каталог сейчас не загрузился. Откройте его по кнопке ниже или позвоните — расскажем, что есть в наличии.</p>';
