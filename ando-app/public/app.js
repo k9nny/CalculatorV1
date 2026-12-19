@@ -279,11 +279,8 @@
       '</div></header>';
   }
 
-  // Продавец и политика — внизу каждого экрана (ЗоЗПП, ст. 9).
   function footHtml() {
-    var sl = CFG.seller || {};
-    var parts = [sl.name, sl.inn ? 'ИНН ' + sl.inn : '', sl.ogrnip ? 'ОГРНИП ' + sl.ogrnip : '', sl.registered].filter(Boolean);
-    return '<footer class="foot">' + (parts.length ? '<p>' + esc(parts.join(', ')) + '</p>' : '') +
+    return '<footer class="foot">' +
       (CFG.vkUrl ? '<a href="' + esc(CFG.vkUrl) + '" target="_blank" rel="noopener">Мы ВКонтакте</a> · ' : '') +
       '<a href="' + esc(CFG.privacyUrl || 'privacy.html') + '" data-action="privacy">Политика обработки персональных данных</a>' +
       '<button type="button" data-cookie-settings>Настройки cookies</button></footer>';
@@ -509,7 +506,6 @@
 
       '<section class="block d-foot"><span>Объявление № ' + esc(car.id) + (car.publishedAt ? ' · ' + esc(formatDate(car.publishedAt)) : '') + '</span>' +
       '<button class="link-btn" data-action="share" data-id="' + esc(car.id) + '">' + icon('share') + 'Поделиться</button></section>' +
-      sellerHtml() +
       '</div></div>' +
 
       '<div class="action-bar"><div class="action-bar-in">' +
@@ -649,13 +645,6 @@
         : '') +
       (rows.length ? '<dl class="spec-table stacked">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' : '') +
       '<p class="fine">Всё, что мы знаем о машине, перечислено здесь. Перед покупкой проверьте её на осмотре — можно со своим мастером.</p></section>';
-  }
-
-  // Реквизиты продавца — обязательны при продаже товаров потребителям (ЗоЗПП, ст. 9).
-  function sellerHtml() {
-    var sl = CFG.seller || {};
-    var parts = [sl.name, sl.inn ? 'ИНН ' + sl.inn : '', sl.ogrnip ? 'ОГРНИП ' + sl.ogrnip : '', sl.registered].filter(Boolean);
-    return parts.length ? '<p class="seller">Продавец: ' + esc(parts.join(', ')) + '</p>' : '';
   }
 
   // Похожие машины: тот же кузов или цена в пределах ±35%.

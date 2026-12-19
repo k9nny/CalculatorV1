@@ -8,12 +8,6 @@ const PHONE_LABEL = '+7 (928) 333-95-70';
 const CITY = 'Москва';
 const REGION = 'Москва и Московская область';
 const BRAND = 'ANDO AUTO';
-const SELLER = {
-  name: 'ИП Семенюк Марк Вячеславович',
-  inn: '230914702494',
-  ogrnip: '323237500354611',
-  registered: 'от 30.08.2023, МИФНС России № 16 по Краснодарскому краю'
-};
 const VK_URL = 'https://vk.ru/andoauto';
 const SAME_AS = ['https://t.me/andoavtobot', 'https://max.ru/join/Ow6AUctKrPUqeZonaOx3PEoVxAVsQgykyW2uXxQHO1E', VK_URL];
 
@@ -184,11 +178,6 @@ ${PAGES.map((p) => `        <a href="${root}${p.slug}/">${esc(p.nav)}</a>`).join
       </nav>
     </div>
     <div class="footer-bottom">
-      <!-- Реквизиты продавца обязательны (Закон о защите прав потребителей, ст. 9). -->
-      <address class="requisites">
-        <span>${esc(SELLER.name)}</span>
-        <span>ИНН ${SELLER.inn} · ОГРНИП ${SELLER.ogrnip} ${esc(SELLER.registered)}</span>
-      </address>
       <div class="footer-links">
         <a href="${root}privacy.html">Политика обработки персональных данных</a>
         <a href="${root}consent.html">Согласие на обработку данных</a>
@@ -220,9 +209,7 @@ function orgJsonLd(siteUrl) {
     telephone: PHONE,
     priceRange: '₽₽',
     areaServed: [{ '@type': 'City', name: 'Москва' }, { '@type': 'AdministrativeArea', name: 'Московская область' }, { '@type': 'Place', name: 'СНГ' }],
-    sameAs: SAME_AS,
-    legalName: SELLER.name,
-    taxID: SELLER.inn
+    sameAs: SAME_AS
   };
 }
 
@@ -246,6 +233,6 @@ function breadcrumbsJsonLd(siteUrl, items) {
 function withRoot(html, root) { return html.replace(/ROOT_/g, root); }
 
 module.exports = {
-  PHONE, PHONE_LABEL, CITY, REGION, BRAND, SELLER, SAME_AS, PAGES, ICON, WORDMARK,
+  PHONE, PHONE_LABEL, CITY, REGION, BRAND, SAME_AS, PAGES, ICON, WORDMARK,
   esc, head, header, leadForm, crumbs, faq, band, footer, orgJsonLd, faqJsonLd, breadcrumbsJsonLd, withRoot
 };
